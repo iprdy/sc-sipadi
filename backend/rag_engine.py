@@ -75,9 +75,9 @@ def retrieve_agronomy_context(
         lst_rule = lst_group.get("heat_stress", {})
 
     rain_group = rules.get("rainfall_rules", {})
-    if avg_rainfall < 10000:
+    if avg_rainfall < 125.0:
         rain_rule = rain_group.get("deficit", {})
-    elif avg_rainfall <= 16500:
+    elif avg_rainfall <= 210.0:
         rain_rule = rain_group.get("adequate", {})
     else:
         rain_rule = rain_group.get("excess", {})
@@ -224,7 +224,7 @@ def build_deterministic_fallback(
         )
     if (selected_metric.get("avg_lst") or 0) > 32.0:
         aksi_parts.append(agro_ctx["lst_rule"].get("knowledge", ""))
-    elif (selected_metric.get("avg_rainfall") or 0) > 16500:
+    elif (selected_metric.get("avg_rainfall") or 0) > 210.0:
         aksi_parts.append(agro_ctx["rainfall_rule"].get("knowledge", ""))
     else:
         aksi_parts.append(agro_ctx["ndvi_rule"].get("knowledge", ""))
@@ -402,7 +402,7 @@ def get_or_create_insight_synthesis(
         region_id=region_id,
         avg_ndvi=selected_metric.get("avg_ndvi") or 0.65,
         avg_lst=selected_metric.get("avg_lst") or 29.0,
-        avg_rainfall=selected_metric.get("avg_rainfall") or 13000.0,
+        avg_rainfall=selected_metric.get("avg_rainfall") or 165.0,
     )
     xai_ctx = compute_local_xai_context(
         run=run,

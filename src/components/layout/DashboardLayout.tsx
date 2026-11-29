@@ -11,7 +11,7 @@ export const DashboardLayout: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#F7F2E6] flex flex-col font-sans selection:bg-[#C8DDAF] selection:text-[#164A32]">
+    <div className="min-h-screen bg-[#EAEFE9] flex flex-col font-sans selection:bg-[#C8DDAF] selection:text-[#164A32]">
       {/* Mini-Rail Sidebar (Toggled only by SIPADI Logo, collapses to logo & icons) */}
       <AppSidebar
         isExpanded={isSidebarExpanded}

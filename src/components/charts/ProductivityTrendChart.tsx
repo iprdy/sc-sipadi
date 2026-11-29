@@ -8,6 +8,7 @@ import {
   CartesianGrid,
   Tooltip,
   Legend,
+  ReferenceLine,
 } from 'recharts';
 
 interface TrendItem {
@@ -17,13 +18,19 @@ interface TrendItem {
 
 interface ProductivityTrendChartProps {
   data: TrendItem[];
+  selectedYear?: number;
+  averageYield?: number | null;
 }
 
-export const ProductivityTrendChart: React.FC<ProductivityTrendChartProps> = ({ data }) => {
+export const ProductivityTrendChart: React.FC<ProductivityTrendChartProps> = ({
+  data,
+  selectedYear,
+  averageYield,
+}) => {
   return (
     <div className="w-full h-72 sm:h-80">
       <ResponsiveContainer width="100%" height="100%">
-        <AreaChart data={data} margin={{ top: 10, right: 20, left: -10, bottom: 0 }}>
+        <AreaChart data={data} margin={{ top: 14, right: 20, left: -10, bottom: 0 }}>
           <defs>
             <linearGradient id="trendGradient" x1="0" y1="0" x2="0" y2="1">
               <stop offset="5%" stopColor="#287A4A" stopOpacity={0.3} />
@@ -31,7 +38,7 @@ export const ProductivityTrendChart: React.FC<ProductivityTrendChartProps> = ({ 
               <stop offset="95%" stopColor="#C8DDAF" stopOpacity={0.01} />
             </linearGradient>
           </defs>
-          <CartesianGrid strokeDasharray="3 3" stroke="#D8E3CC" vertical={false} />
+          <CartesianGrid stroke="#E2EAE2" vertical={false} />
           <XAxis
             dataKey="year"
             stroke="#5F7061"
@@ -47,6 +54,21 @@ export const ProductivityTrendChart: React.FC<ProductivityTrendChartProps> = ({ 
             axisLine={{ stroke: '#D8E3CC' }}
             unit=" t/ha"
           />
+          {averageYield != null && (
+            <ReferenceLine
+              y={averageYield}
+              stroke="#C58B2A"
+              strokeWidth={1.5}
+              strokeOpacity={0.85}
+              label={{
+                value: `Rata-rata ${averageYield.toFixed(2)} t/ha`,
+                position: 'insideTopLeft',
+                fill: '#8E6218',
+                fontSize: 11,
+                fontWeight: 700,
+              }}
+            />
+          )}
           <Tooltip
             content={({ active, payload, label }) => {
               if (active && payload && payload.length) {
@@ -75,7 +97,7 @@ export const ProductivityTrendChart: React.FC<ProductivityTrendChartProps> = ({ 
             wrapperStyle={{ paddingBottom: '12px', fontSize: '12px' }}
             formatter={() => (
               <span className="text-xs font-semibold text-[#164A32]">
-                Produktivitas aktual (training run)
+                Produktivitas aktual tahunan
               </span>
             )}
           />
@@ -86,7 +108,28 @@ export const ProductivityTrendChart: React.FC<ProductivityTrendChartProps> = ({ 
             strokeWidth={2.5}
             fillOpacity={1}
             fill="url(#trendGradient)"
-            dot={{ r: 4, fill: '#287A4A', stroke: '#FFFDF7', strokeWidth: 2 }}
+            dot={(dotProps) => {
+              const { cx, cy, payload } = dotProps as {
+                cx?: number;
+                cy?: number;
+                payload?: TrendItem;
+              };
+              if (cx === undefined || cy === undefined || payload?.realisasi == null) {
+                return <g key={`empty-${payload?.year ?? 'x'}`} />;
+              }
+              const isSelected = selectedYear !== undefined && payload.year === selectedYear;
+              return (
+                <circle
+                  key={`dot-${payload.year}`}
+                  cx={cx}
+                  cy={cy}
+                  r={isSelected ? 6 : 4}
+                  fill={isSelected ? '#CFEF8A' : '#287A4A'}
+                  stroke={isSelected ? '#164A32' : '#FFFDF7'}
+                  strokeWidth={isSelected ? 2.5 : 2}
+                />
+              );
+            }}
             activeDot={{ r: 6, fill: '#164A32' }}
           />
         </AreaChart>

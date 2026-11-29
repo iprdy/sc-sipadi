@@ -10,6 +10,7 @@ import { Homepage } from './pages/Homepage';
 import { LoginPage } from './pages/LoginPage';
 import { RegisterPage } from './pages/RegisterPage';
 import { MonitoringPage } from './pages/MonitoringPage';
+import { UnifiedMonitoringPage } from './pages/UnifiedMonitoringPage';
 import { AnalysisPage } from './pages/AnalysisPage';
 import { InsightPage } from './pages/InsightPage';
 import { PredictionModelPage } from './pages/PredictionModelPage';
@@ -34,6 +35,7 @@ export function App() {
               <Route path="/dashboard" element={<DashboardLayout />}>
                 <Route index element={<Navigate to="/dashboard/monitoring" replace />} />
                 <Route path="monitoring" element={<MonitoringPage />} />
+                <Route path="monitoring-terpadu" element={<UnifiedMonitoringPage />} />
                 <Route path="analysis" element={<AnalysisPage />} />
                 <Route path="insight" element={<InsightPage />} />
                 <Route path="prediction-model" element={<PredictionModelPage />} />
