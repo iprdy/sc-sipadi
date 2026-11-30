@@ -60,7 +60,9 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 function isModelKey(value: unknown): value is ModelKey {
-  return value === 'xgboost_baseline' || value === 'xgboost_tuned';
+  return value === 'xgboost_baseline'
+    || value === 'xgboost_tuned'
+    || value === 'random_forest';
 }
 
 function mapRun(run: RunResponse): TrainingRun {

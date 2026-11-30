@@ -20,6 +20,7 @@ MODEL_REGISTRY = {
 
 BASELINE_MODEL_KEY = "xgboost_baseline"
 TUNED_MODEL_KEY = "xgboost_tuned"
+RANDOM_FOREST_MODEL_KEY = "random_forest"
 
 MODEL_CONFIGS: Dict[str, Dict[str, Any]] = {
     BASELINE_MODEL_KEY: {
@@ -51,6 +52,31 @@ MODEL_CONFIGS: Dict[str, Dict[str, Any]] = {
             "objective": "reg:squarederror",
             "random_state": 42,
             "n_jobs": 1,
+        },
+    },
+    RANDOM_FOREST_MODEL_KEY: {
+        "model_key": RANDOM_FOREST_MODEL_KEY,
+        "name": "Random Forest - Model B",
+        "algorithm": "random_forest",
+        "params": {
+            "n_estimators": 300,
+            "max_depth": None,
+            "min_samples_split": 2,
+            "min_samples_leaf": 1,
+            "max_features": 1.0,
+            "random_state": 42,
+            "n_jobs": 1,
+        },
+        "tuning": {
+            "n_iter": 40,
+            "cv_splits": 5,
+            "scoring": "neg_mean_absolute_error",
+            "param_distributions": {
+                "model__n_estimators": [300, 500, 700],
+                "model__max_depth": [None, 5, 8, 10, 15, 20],
+                "model__min_samples_split": [2, 5, 10],
+                "model__min_samples_leaf": [1, 2, 4],
+            },
         },
     },
 }

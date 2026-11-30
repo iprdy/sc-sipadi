@@ -56,7 +56,7 @@ function findLatestCompleteBatch(
     completeBatches.find((batch) => batch.batchId === preferredBatchId) ||
     completeBatches[0];
   if (!selectedBatch) return [];
-  return [selectedBatch.baseline, selectedBatch.tuned];
+  return selectedBatch.batchRuns;
 }
 
 export const ModelRunProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {

@@ -370,6 +370,7 @@ async def upload_dataset(
         model_configs = [
             configs["xgboost_baseline"],
             configs["xgboost_tuned"],
+            configs["random_forest"],
         ]
         trainings = []
         for config in model_configs:
@@ -392,8 +393,8 @@ async def upload_dataset(
                 )
             trainings.append((config, training))
 
-        if len({training["run_id"] for _, training in trainings}) != 2:
-            raise RuntimeError("Kedua eksperimen harus memiliki run_id berbeda.")
+        if len({training["run_id"] for _, training in trainings}) != len(model_configs):
+            raise RuntimeError("Setiap eksperimen harus memiliki run_id berbeda.")
 
         def origin_signature(frame):
             return list(
@@ -431,11 +432,12 @@ async def upload_dataset(
         for config, training in trainings:
             run_id = training["run_id"]
             model_name = config["name"]
+            effective_params = training["model_config"]["params"]
             model_params = {
                 "model_key": config["model_key"],
                 "algorithm": config["algorithm"],
                 "name": config["name"],
-                "params": config["params"],
+                "params": effective_params,
             }
             evaluations = {
                 f"{model_name} - Temporal Validation":
@@ -453,7 +455,8 @@ async def upload_dataset(
                     clean_df["Produktivitas"].isna().sum()
                 ),
                 "supervised_rows": len(training["supervised_dataset"]),
-                "model_params": config["params"],
+                "model_params": effective_params,
+                "hyperparameter_tuning": training["hyperparameter_tuning"],
                 "validation_scheme": VALIDATION_SCHEME,
                 "final_test_predictions": _prediction_records(
                     training["final_test_predictions"]
@@ -542,6 +545,7 @@ async def upload_dataset(
                 "model_name": model_name,
                 "metrics": evaluations,
                 "model_params": model_params,
+                "hyperparameter_tuning": training["hyperparameter_tuning"],
                 "temporal_validation_metrics":
                     training["temporal_validation_metrics"],
                 "final_test_metrics": training["final_test_metrics"],
@@ -561,11 +565,11 @@ async def upload_dataset(
         db.rollback()
         for path in artifact_paths:
             _remove_file(path)
-        logger.exception("Dual-model training or persistence failed.")
+        logger.exception("Multi-model training or persistence failed.")
         raise HTTPException(
             status_code=500,
             detail=(
-                "Pelatihan dua model atau penyimpanan dataset gagal. "
+                "Pelatihan model atau penyimpanan dataset gagal. "
                 "Tidak ada perubahan database yang disimpan."
             ),
         ) from None

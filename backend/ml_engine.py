@@ -34,6 +34,7 @@ from sklearn.metrics import (
     mean_squared_error,
     r2_score,
 )
+from sklearn.model_selection import RandomizedSearchCV, TimeSeriesSplit
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder
 
@@ -381,6 +382,8 @@ def _resolve_model_config(
             "algorithm": model_config.get("algorithm"),
             "params": dict(model_config.get("params") or {}),
         }
+        if "tuning" in model_config:
+            config["tuning"] = model_config["tuning"]
 
     required = ("model_key", "name", "algorithm", "params")
     if any(not config.get(key) for key in required):
@@ -393,6 +396,90 @@ def _resolve_model_config(
             f"Pilihan: {sorted(MODEL_REGISTRY)}"
         )
     return config
+
+
+def _tune_random_forest(
+    df_supervised: pd.DataFrame,
+    model_config: Dict[str, Any],
+) -> Optional[Dict[str, Any]]:
+    """Tune Random Forest using only pre-validation dates and temporal folds."""
+    tuning = model_config.get("tuning")
+    if model_config["algorithm"] != "random_forest" or not tuning:
+        return None
+
+    train_data = df_supervised[
+        df_supervised["Date"] < VALIDATION_START
+    ].copy()
+    if train_data.empty:
+        raise ValueError(
+            "Random Forest tuning membutuhkan data sebelum periode validasi."
+        )
+
+    X_train = train_data[FEATURES]
+    y_train = train_data[TARGET]
+    preprocessor = build_preprocessor()
+    n_transformed_features = (
+        preprocessor.fit(X_train).transform(X_train).shape[1]
+    )
+    max_features_candidates = [
+        value for value in [5, 7, 9] if value <= n_transformed_features
+    ]
+    if not max_features_candidates:
+        raise ValueError(
+            "Jumlah fitur setelah preprocessing tidak cukup untuk tuning "
+            "max_features Random Forest."
+        )
+
+    dates = np.array(
+        sorted(train_data["Date"].unique()),
+        dtype="datetime64[ns]",
+    )
+    cv_splits = int(tuning["cv_splits"])
+    if len(dates) <= cv_splits:
+        raise ValueError(
+            "Random Forest tuning membutuhkan lebih banyak bulan training "
+            f"daripada jumlah fold ({cv_splits})."
+        )
+
+    cv_folds = []
+    date_values = train_data["Date"].to_numpy(dtype="datetime64[ns]")
+    for train_date_indices, valid_date_indices in TimeSeriesSplit(
+        n_splits=cv_splits
+    ).split(dates):
+        train_dates = dates[train_date_indices]
+        valid_dates = dates[valid_date_indices]
+        cv_folds.append((
+            np.flatnonzero(np.isin(date_values, train_dates)),
+            np.flatnonzero(np.isin(date_values, valid_dates)),
+        ))
+
+    param_distributions = dict(tuning["param_distributions"])
+    param_distributions["model__max_features"] = max_features_candidates
+    search_model = RandomizedSearchCV(
+        estimator=build_model_pipeline(model_config=model_config),
+        param_distributions=param_distributions,
+        n_iter=int(tuning["n_iter"]),
+        scoring=tuning["scoring"],
+        cv=cv_folds,
+        random_state=RANDOM_STATE,
+        n_jobs=-1,
+        verbose=1,
+        refit=True,
+        return_train_score=True,
+    )
+    search_model.fit(X_train, y_train)
+
+    best_params = {
+        key.removeprefix("model__"): value
+        for key, value in search_model.best_params_.items()
+    }
+    model_config["params"].update(best_params)
+    return {
+        "best_cv_mae": float(-search_model.best_score_),
+        "best_params": best_params,
+        "n_transformed_features": int(n_transformed_features),
+        "max_features_candidates": max_features_candidates,
+    }
 
 
 def build_model_pipeline(
@@ -1042,6 +1129,7 @@ def run_research_training(
     resolved_config = _resolve_model_config(model_config)
     if model_params:
         resolved_config["params"].update(model_params)
+    tuning_result = _tune_random_forest(df_supervised, resolved_config)
 
     print("=" * 60)
     print("SI-PADI DATASET AUDIT")
@@ -1051,6 +1139,17 @@ def run_research_training(
     print("Missing target in master:", df_master[TARGET].isna().sum())
     print("Supervised target missing:", df_supervised[TARGET].isna().sum())
     print("Districts:", df_supervised["Kabupaten"].nunique())
+    if tuning_result is not None:
+        print(
+            "Jumlah fitur setelah preprocessing:",
+            tuning_result["n_transformed_features"],
+        )
+        print(
+            "Kandidat max_features:",
+            tuning_result["max_features_candidates"],
+        )
+        print("Best RF CV MAE:", round(tuning_result["best_cv_mae"], 4))
+        print("Best RF parameters:", tuning_result["best_params"])
 
     temporal_metrics, temporal_predictions, temporal_origins = (
         evaluate_temporal_validation(
@@ -1114,6 +1213,7 @@ def run_research_training(
                 "model_name": model_name,
                 "model_params": effective_params,
                 "validation_scheme": VALIDATION_SCHEME,
+                "hyperparameter_tuning": tuning_result,
             },
             model_config=resolved_config,
         )
@@ -1123,6 +1223,7 @@ def run_research_training(
         "model_key": resolved_config["model_key"],
         "model_name": model_name,
         "model_config": resolved_config,
+        "hyperparameter_tuning": tuning_result,
         "model": final_model,
         "supervised_dataset": df_supervised,
         "feature_engineered_master": df_features_all,

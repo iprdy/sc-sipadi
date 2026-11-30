@@ -102,10 +102,13 @@ export const MonitoringPage: React.FC = () => {
     );
   }
 
-  const predictionLabel =
-    selectedModelKey === 'xgboost_tuned' ? 'XGBoost Tuned' : 'XGBoost Baseline';
+  const predictionLabel = selectedRun.modelName;
   const predictionColor =
-    selectedModelKey === 'xgboost_tuned' ? '#C58B2A' : '#287A4A';
+    selectedModelKey === 'xgboost_tuned'
+      ? '#C58B2A'
+      : selectedModelKey === 'random_forest'
+        ? '#4C78A8'
+        : '#287A4A';
 
   return (
     <div className="flex animate-fade-in flex-col gap-6">
