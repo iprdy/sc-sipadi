@@ -203,9 +203,9 @@ export const PredictionModelPage: React.FC = () => {
         >
           <CalendarRange className="h-5 w-5 shrink-0" />
           <div>
-            <p className="text-sm font-extrabold">Forecasting 2026 (Otomatis 12 Bulan)</p>
+            <p className="text-sm font-extrabold">Forecasting 2026</p>
             <p className={`text-xs ${activeTab === 'forecast' ? 'text-[#D7E9DC]' : 'text-[#4C6253]'}`}>
-              Proyeksi Jan–Des 2026 tanpa perlu input cuaca manual
+              Proyeksi produktivitas Januari–Desember 2026
             </p>
           </div>
         </button>
