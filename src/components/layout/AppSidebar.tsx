@@ -4,6 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 import { 
   Sprout, 
   BarChart3, 
+  LayoutDashboard,
   Network, 
   Lightbulb, 
   Info, 
@@ -42,6 +43,12 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
   const isAdmin = user?.role === 'admin';
 
   const navItems: NavItem[] = [
+    {
+      label: 'Monitoring Terpadu',
+      path: '/dashboard/monitoring-terpadu',
+      icon: LayoutDashboard,
+      desc: 'Peta, Insight AI & XAI',
+    },
     {
       label: 'Monitoring',
       path: '/dashboard/monitoring',

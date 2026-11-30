@@ -1,9 +1,25 @@
 import React, { useState } from 'react';
-import { AlertCircle, Cpu, Play } from 'lucide-react';
+import { AlertCircle, Cpu, Play, Sparkles } from 'lucide-react';
 import { useFilter } from '../context/FilterContext';
 import { useModelRun } from '../context/ModelRunContext';
 import { apiService } from '../services/apiService';
 import { PredictionInputPayload, PredictionResult } from '../types';
+import { getHumanFeatureInfo } from '../utils/featureLabels';
+
+const MONTH_OPTIONS = [
+  { value: 1, label: 'Januari' },
+  { value: 2, label: 'Februari' },
+  { value: 3, label: 'Maret' },
+  { value: 4, label: 'April' },
+  { value: 5, label: 'Mei' },
+  { value: 6, label: 'Juni' },
+  { value: 7, label: 'Juli' },
+  { value: 8, label: 'Agustus' },
+  { value: 9, label: 'September' },
+  { value: 10, label: 'Oktober' },
+  { value: 11, label: 'November' },
+  { value: 12, label: 'Desember' },
+];
 
 export const PredictionModelPage: React.FC = () => {
   const { currentRegionName, selectedRegion } = useFilter();
@@ -13,14 +29,23 @@ export const PredictionModelPage: React.FC = () => {
     loading: runsLoading,
     error: runsError,
   } = useModelRun();
-  const [year, setYear] = useState<number | ''>('');
-  const [month, setMonth] = useState<number | ''>('');
+  const [year, setYear] = useState<number | ''>(2025);
+  const [month, setMonth] = useState<number | ''>(6);
   const [ndvi, setNdvi] = useState<number | ''>('');
   const [lst, setLst] = useState<number | ''>('');
   const [rainfall, setRainfall] = useState<number | ''>('');
   const [isInferencing, setIsInferencing] = useState(false);
   const [result, setResult] = useState<PredictionResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  const handleFillSample = () => {
+    setYear(2025);
+    setMonth(6);
+    setNdvi(0.66);
+    setLst(30.5);
+    setRainfall(165);
+    setError(null);
+  };
 
   const handleRunInference = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -77,13 +102,24 @@ export const PredictionModelPage: React.FC = () => {
           onSubmit={handleRunInference}
           className="flex flex-col gap-5 rounded-2xl border border-[#D8E3CC] bg-[#FFFDF7] p-5 sm:p-6"
         >
-          <div className="border-b border-[#D8E3CC] pb-3">
-            <h2 className="text-sm font-extrabold uppercase tracking-wider text-[#164A32]">
-              Parameter prediksi
-            </h2>
-            <p className="mt-1 text-xs text-[#5F7061]">
-              Wilayah: {currentRegionName} · Run: {selectedRunId || 'tidak tersedia'}
-            </p>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#D8E3CC] pb-3">
+            <div>
+              <h2 className="text-sm font-extrabold uppercase tracking-wider text-[#164A32]">
+                Parameter prediksi
+              </h2>
+              <p className="mt-1 text-xs text-[#5F7061]">
+                Wilayah: <strong className="text-[#164A32]">{currentRegionName}</strong> · Model:{' '}
+                <strong className="text-[#164A32]">{selectedRun?.modelName || 'belum dipilih'}</strong>
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleFillSample}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#C8DDAF] bg-[#EDF4E5] px-3 py-1.5 text-[11px] font-bold text-[#164A32] transition-colors hover:bg-[#DCEFD2]"
+            >
+              <Sparkles className="h-3.5 w-3.5 text-[#287A4A]" />
+              Isi Contoh Nilai Normal
+            </button>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
@@ -93,6 +129,7 @@ export const PredictionModelPage: React.FC = () => {
                 type="number"
                 min={1900}
                 max={2200}
+                placeholder="Contoh: 2025"
                 value={year}
                 onChange={(event) => setYear(event.target.value === '' ? '' : Number(event.target.value))}
                 className="rounded-xl border border-[#D8E3CC] bg-white px-3 py-2"
@@ -101,53 +138,69 @@ export const PredictionModelPage: React.FC = () => {
             </label>
             <label className="flex flex-col gap-1 text-xs font-bold text-[#164A32]">
               Bulan
-              <input
-                type="number"
-                min={1}
-                max={12}
+              <select
                 value={month}
                 onChange={(event) => setMonth(event.target.value === '' ? '' : Number(event.target.value))}
                 className="rounded-xl border border-[#D8E3CC] bg-white px-3 py-2"
                 required
-              />
+              >
+                <option value="" disabled>Pilih bulan</option>
+                {MONTH_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
             </label>
           </div>
 
           <label className="flex flex-col gap-1 text-xs font-bold text-[#164A32]">
-            NDVI: {ndvi === '' ? '' : ndvi.toFixed(2)}
+            Kehijauan Kanopi (NDVI){ndvi !== '' ? `: ${ndvi.toFixed(2)}` : ''}
             <input
               type="number"
               min={-1}
               max={1}
               step={0.01}
+              placeholder="Contoh: 0.66"
               value={ndvi}
               onChange={(event) => setNdvi(event.target.value === '' ? '' : Number(event.target.value))}
               className="rounded-xl border border-[#D8E3CC] bg-white px-3 py-2"
               required
             />
+            <span className="text-[11px] font-normal text-[#5F7061]">
+              Rentang umum sawah Bali: 0,40–0,85 (zona sehat/optimal: 0,58–0,72).
+            </span>
           </label>
           <label className="flex flex-col gap-1 text-xs font-bold text-[#164A32]">
-            LST (°C)
+            Suhu Permukaan Tanah / LST (°C)
             <input
               type="number"
               step={0.1}
+              placeholder="Contoh: 30.5"
               value={lst}
               onChange={(event) => setLst(event.target.value === '' ? '' : Number(event.target.value))}
               className="rounded-xl border border-[#D8E3CC] bg-white px-3 py-2"
               required
             />
+            <span className="text-[11px] font-normal text-[#5F7061]">
+              Rentang umum: 25–38 °C (suhu ideal: 29–32 °C; &gt;32 °C berisiko stres panas).
+            </span>
           </label>
           <label className="flex flex-col gap-1 text-xs font-bold text-[#164A32]">
-            Rainfall (mm)
+            Curah Hujan Bulanan (mm/bulan)
             <input
               type="number"
               min={0}
               step={0.1}
+              placeholder="Contoh: 165"
               value={rainfall}
               onChange={(event) => setRainfall(event.target.value === '' ? '' : Number(event.target.value))}
               className="rounded-xl border border-[#D8E3CC] bg-white px-3 py-2"
               required
             />
+            <span className="text-[11px] font-normal text-[#5F7061]">
+              Rentang umum bulanan: 10–400 mm (suplai seimbang: 125–210 mm/bulan).
+            </span>
           </label>
 
           {error && (
@@ -176,24 +229,40 @@ export const PredictionModelPage: React.FC = () => {
             <>
               <div className="flex items-center gap-2 text-sm font-bold text-[#164A32]">
                 <Cpu className="h-5 w-5 text-[#287A4A]" />
-                Hasil dari {result.modelName} ({result.modelKey || 'model'})
+                Estimasi dari {result.modelName}
               </div>
               <p className="mt-5 text-4xl font-black text-[#164A32]">
                 {result.predictedYieldTonHa.toFixed(2)}
                 <span className="ml-2 text-base font-semibold">ton/ha</span>
               </p>
               <p className="mt-1 text-sm text-[#5F7061]">
-                {result.predictedYieldKuHa.toFixed(2)} ku/ha · {month}/{year}
+                Setara {result.predictedYieldKuHa.toFixed(2)} ku/ha ·{' '}
+                {MONTH_OPTIONS.find((m) => m.value === month)?.label || `Bulan ${month}`} {year}
               </p>
-              <p className="mt-4 text-xs text-[#5F7061]">Training run: {result.runId}</p>
               <div className="mt-5 border-t border-[#D8E3CC] pt-4 text-xs text-[#5F7061]">
-                Fitur yang dipakai:
-                <ul className="mt-2 grid grid-cols-2 gap-1">
-                  {Object.entries(result.features).map(([name, value]) => (
-                    <li key={name}>{name}: {typeof value === 'number' ? value.toFixed(4) : value}</li>
-                  ))}
+                <span className="font-bold text-[#164A32]">Variabel yang digunakan model:</span>
+                <ul className="mt-2 grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                  {Object.entries(result.features).map(([name, value]) => {
+                    const info = getHumanFeatureInfo(name);
+                    return (
+                      <li key={name} className="rounded-lg bg-white px-2.5 py-1.5 border border-[#E2EAD8]">
+                        <span className="text-[#5F7061]">{info.label}: </span>
+                        <strong className="text-[#164A32]">
+                          {typeof value === 'number' ? value.toFixed(3) : value}
+                        </strong>
+                      </li>
+                    );
+                  })}
                 </ul>
               </div>
+              <details className="mt-4 text-[11px] text-[#5F7061]">
+                <summary className="cursor-pointer font-semibold text-[#164A32]">
+                  Info teknis model
+                </summary>
+                <p className="mt-1 font-mono">
+                  Run ID: {result.runId} · Model Key: {result.modelKey || '—'}
+                </p>
+              </details>
             </>
           ) : (
             <p className="text-center text-sm text-[#5F7061]">

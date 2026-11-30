@@ -21,6 +21,7 @@ interface InteractiveFieldMapProps {
   regionalRanking: RegencyMapMetric[];
   monthlyObservations: MonthlyObservation[];
   onSelectRegion: (regionId: RegionId) => void;
+  compactPanel?: boolean;
 }
 
 const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
@@ -49,6 +50,7 @@ export const InteractiveFieldMap: React.FC<InteractiveFieldMapProps> = ({
   regionalRanking,
   monthlyObservations,
   onSelectRegion,
+  compactPanel = false,
 }) => {
   const [baseLayerMode, setBaseLayerMode] = useState<'satellite' | 'street'>('satellite');
   const [viewMode, setViewMode] = useState<'bali' | 'focused'>('focused');
@@ -181,7 +183,6 @@ export const InteractiveFieldMap: React.FC<InteractiveFieldMapProps> = ({
           color: isSelected ? '#CFEF8A' : '#FFFFFF',
           weight: isSelected ? 3.5 : 1.5,
           opacity: isSelected ? 1 : 0.75,
-          dashArray: isSelected ? undefined : '3 3',
         };
       },
       onEachFeature: (feature, featureLayer) => {
@@ -312,19 +313,19 @@ export const InteractiveFieldMap: React.FC<InteractiveFieldMapProps> = ({
   const ndviPct = Math.min(100, Math.max(0, Math.round((activeMetric.avgNdvi ?? 0) * 100)));
 
   return (
-    <div className="flex flex-col lg:flex-row gap-6 bg-[#FFFDF7] p-5 sm:p-6 rounded-2xl border border-[#D8E3CC] shadow-xs">
+    <div className="flex flex-col lg:flex-row gap-6 bg-[#FAF8F2] p-5 sm:p-6 rounded-2xl border border-[#CDD9CC] shadow-sm">
       {/* Left: Interactive Real Satellite + GeoJSON Map */}
-      <div className="flex-1 flex flex-col gap-3.5 min-w-0">
+      <div className="flex-1 flex flex-col gap-4 min-w-0">
         <div className="flex items-center justify-between flex-wrap gap-2">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-[#EDF4E5] border border-[#C8DDAF] flex items-center justify-center text-[#287A4A]">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-[#E1EFE2] border border-[#A9CCA9] flex items-center justify-center text-[#164A32]">
               <MapPin className="w-4 h-4" />
             </div>
             <div>
-              <h4 className="font-extrabold text-[#164A32] text-sm">
+              <h4 className="font-extrabold text-[#182B20] text-base">
                 Peta Satelit &amp; Sebaran Kabupaten Bali — {selectedYear}
               </h4>
-              <p className="text-[11px] text-[#5F7061]">
+              <p className="text-xs text-[#3C5044]">
                 Klik wilayah kabupaten mana saja pada peta untuk melihat detail data aktualnya
               </p>
             </div>
@@ -332,26 +333,26 @@ export const InteractiveFieldMap: React.FC<InteractiveFieldMapProps> = ({
 
           {/* Map Controls */}
           <div className="flex items-center gap-2 flex-wrap">
-            <div className="inline-flex rounded-xl bg-[#FAF7F0] border border-[#D8E3CC] p-0.5 text-[11px] font-bold">
+            <div className="inline-flex rounded-xl bg-[#EFF4EE] border border-[#C8D6C7] p-0.5 text-xs font-bold">
               <button
                 type="button"
                 onClick={() => setBaseLayerMode('satellite')}
-                className={`px-2.5 py-1 rounded-lg transition-colors cursor-pointer flex items-center gap-1 ${
+                className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer flex items-center gap-1.5 ${
                   baseLayerMode === 'satellite'
-                    ? 'bg-[#287A4A] text-white shadow-2xs'
-                    : 'text-[#5F7061] hover:text-[#164A32]'
+                    ? 'bg-[#164A32] text-white shadow-2xs'
+                    : 'text-[#3C5044] hover:text-[#164A32]'
                 }`}
               >
-                <Layers className="w-3 h-3" />
+                <Layers className="w-3.5 h-3.5" />
                 Citra Satelit
               </button>
               <button
                 type="button"
                 onClick={() => setBaseLayerMode('street')}
-                className={`px-2.5 py-1 rounded-lg transition-colors cursor-pointer ${
+                className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
                   baseLayerMode === 'street'
-                    ? 'bg-[#287A4A] text-white shadow-2xs'
-                    : 'text-[#5F7061] hover:text-[#164A32]'
+                    ? 'bg-[#164A32] text-white shadow-2xs'
+                    : 'text-[#3C5044] hover:text-[#164A32]'
                 }`}
               >
                 Peta Jalan
@@ -361,50 +362,50 @@ export const InteractiveFieldMap: React.FC<InteractiveFieldMapProps> = ({
             <button
               type="button"
               onClick={handleResetToBali}
-              className="px-2.5 py-1.5 rounded-xl bg-[#FAF7F0] border border-[#D8E3CC] text-[11px] font-bold text-[#164A32] hover:bg-[#EDF4E5] transition-colors cursor-pointer flex items-center gap-1"
+              className="px-3 py-1.5 rounded-xl bg-[#EFF4EE] border border-[#C8D6C7] text-xs font-bold text-[#164A32] hover:bg-[#E1EFE2] transition-colors cursor-pointer flex items-center gap-1.5"
               title="Tampilkan seluruh Pulau Bali"
             >
-              <RotateCcw className="w-3 h-3 text-[#287A4A]" />
+              <RotateCcw className="w-3.5 h-3.5 text-[#287A4A]" />
               Seluruh Bali
             </button>
           </div>
         </div>
 
         {/* Leaflet Map Container (isolated stacking context so fixed header/sidebar stays on top) */}
-        <div className="relative z-0 isolate w-full h-[360px] sm:h-[420px] rounded-2xl border border-[#D8E3CC] overflow-hidden shadow-inner bg-[#E6ECE1]">
+        <div className="relative z-0 isolate w-full h-[380px] sm:h-[440px] rounded-2xl border border-[#CDD9CC] overflow-hidden shadow-inner bg-[#E9EEEA]">
           <div ref={mapContainerRef} className="w-full h-full" />
         </div>
 
         {/* Choropleth Legend + Quick Regency Pills */}
-        <div className="flex flex-col gap-2.5 pt-1">
+        <div className="flex flex-col gap-3 pt-1">
           <div className="flex items-center justify-between flex-wrap gap-3">
             <div className="flex items-center gap-4 flex-wrap text-xs">
-              <span className="text-[#5F7061] font-semibold text-[11px]">Warna Produktivitas:</span>
+              <span className="text-[#3C5044] font-semibold">Warna Produktivitas:</span>
               <div className="flex items-center gap-1.5">
                 <span className="w-3 h-3 rounded-sm bg-[#1B6B3A]" />
-                <span className="text-[#164A32] font-medium">≥ 6.2 t/ha</span>
+                <span className="text-[#182B20] font-medium">≥ 6.2 t/ha</span>
               </div>
               <div className="flex items-center gap-1.5">
                 <span className="w-3 h-3 rounded-sm bg-[#287A4A]" />
-                <span className="text-[#164A32] font-medium">5.8 – 6.1 t/ha</span>
+                <span className="text-[#182B20] font-medium">5.8 – 6.1 t/ha</span>
               </div>
               <div className="flex items-center gap-1.5">
                 <span className="w-3 h-3 rounded-sm bg-[#55A85F]" />
-                <span className="text-[#164A32] font-medium">5.2 – 5.7 t/ha</span>
+                <span className="text-[#182B20] font-medium">5.2 – 5.7 t/ha</span>
               </div>
               <div className="flex items-center gap-1.5">
                 <span className="w-3 h-3 rounded-sm bg-[#D97706]" />
-                <span className="text-[#164A32] font-medium">&lt; 5.2 t/ha</span>
+                <span className="text-[#182B20] font-medium">&lt; 5.2 t/ha</span>
               </div>
             </div>
-            <span className="text-[11px] text-[#5F7061]">
+            <span className="text-xs text-[#3C5044]">
               Angka di peta adalah produktivitas rata-rata (ton/ha) tahun {selectedYear}
             </span>
           </div>
 
           {/* Quick clickable regency ranking strip */}
           {regionalRanking.length > 0 && (
-            <div className="flex items-center gap-1.5 flex-wrap pt-1">
+            <div className="flex items-center gap-2 flex-wrap pt-1">
               {regionalRanking.map((reg) => {
                 const isSelected = reg.regionId === selectedRegion;
                 return (
@@ -412,17 +413,17 @@ export const InteractiveFieldMap: React.FC<InteractiveFieldMapProps> = ({
                     key={reg.regionId}
                     type="button"
                     onClick={() => handleSelectFromCard(reg.regionId)}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all cursor-pointer border ${
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer border ${
                       isSelected
                         ? 'bg-[#164A32] text-white border-[#164A32] shadow-2xs'
-                        : 'bg-[#FAF7F0] text-[#164A32] border-[#D8E3CC] hover:bg-[#EDF4E5]'
+                        : 'bg-[#EFF4EE] text-[#182B20] border-[#C8D6C7] hover:bg-[#E1EFE2]'
                     }`}
                   >
-                    <span className={isSelected ? 'text-[#CFEF8A] mr-1' : 'text-[#5F7061] mr-1'}>
+                    <span className={isSelected ? 'text-[#D7F0BC] mr-1' : 'text-[#4C6054] mr-1'}>
                       #{reg.rank}
                     </span>
                     {getShortRegencyName(reg.name)}{' '}
-                    <span className={isSelected ? 'text-[#CFEF8A] font-bold' : 'text-[#287A4A] font-bold'}>
+                    <span className={isSelected ? 'text-[#D7F0BC] font-bold' : 'text-[#164A32] font-bold'}>
                       {reg.avgProductivityTonHa != null ? reg.avgProductivityTonHa.toFixed(2) : '—'}
                     </span>
                   </button>
@@ -434,106 +435,114 @@ export const InteractiveFieldMap: React.FC<InteractiveFieldMapProps> = ({
       </div>
 
       {/* Right: 100% Real Telemetry & Monthly Observations Panel */}
-      <div className="w-full lg:w-84 bg-[#FAF7F0] p-5 rounded-2xl border border-[#D8E3CC] flex flex-col justify-between shadow-2xs gap-4 shrink-0">
-        <div className="flex flex-col gap-4">
+      <div className="w-full lg:w-96 bg-[#ECF3EC] p-5 rounded-2xl border border-[#C5D8C7] flex flex-col gap-4 shrink-0">
+        <div className="flex-1 flex flex-col gap-4">
           <div className="flex items-start justify-between gap-2">
             <div>
-              <span className="text-[10px] font-bold text-[#287A4A] uppercase tracking-wider">
+              <span className="text-[11px] font-bold text-[#287A4A] uppercase tracking-wider">
                 Data Aktual Wilayah ({selectedYear})
               </span>
-              <h5 className="font-extrabold text-[#164A32] text-base mt-0.5 leading-snug">
+              <h5 className="font-extrabold text-[#182B20] text-lg mt-0.5 leading-snug">
                 {activeMetric.name || regionName}
               </h5>
             </div>
-            <span className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-[#EDF4E5] text-[#164A32] border border-[#C8DDAF]">
-              <Trophy className="w-3 h-3 text-[#287A4A]" />
+            <span className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-extrabold bg-white text-[#164A32] border border-[#C5D8C7]">
+              <Trophy className="w-3.5 h-3.5 text-[#287A4A]" />
               #{activeMetric.rank} di Bali
             </span>
           </div>
 
-          {/* Primary KPI Card */}
-          <div className="p-3.5 rounded-xl bg-white border border-[#D8E3CC] flex items-center justify-between shadow-2xs">
-            <div className="flex flex-col">
-              <span className="text-[11px] font-semibold text-[#5F7061]">Rata-rata Produktivitas</span>
-              <span className="text-[10px] text-[#5F7061]">
-                Dari {activeMetric.samples || monthlyObservations.length} data observasi bulanan
-              </span>
-            </div>
-            <div className="text-right">
-              <span className="text-xl font-black text-[#164A32]">
-                {activeMetric.avgProductivityTonHa != null ? activeMetric.avgProductivityTonHa.toFixed(2) : '—'}
-              </span>
-              <span className="text-xs font-bold text-[#287A4A] ml-1">ton/ha</span>
-            </div>
-          </div>
-
-          {/* 3 Real Agroklimat Indicators */}
-          <div className="flex flex-col gap-3 p-3.5 rounded-xl bg-white border border-[#D8E3CC]">
-            <div className="flex flex-col gap-1">
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-[#5F7061] flex items-center gap-1.5 font-medium">
-                  <Sparkles className="w-3.5 h-3.5 text-[#287A4A]" />
-                  Kehijauan Kanopi (NDVI)
-                </span>
-                <strong className="text-[#287A4A]">
-                  {activeMetric.avgNdvi != null ? activeMetric.avgNdvi.toFixed(3) : '—'}
-                </strong>
+          {!compactPanel && (
+            <>
+              {/* Primary KPI Card */}
+              <div className="p-3.5 rounded-xl bg-white border border-[#DDE5DE] flex items-center justify-between shadow-2xs">
+                <div className="flex flex-col">
+                  <span className="text-xs font-semibold text-[#3C5044]">Rata-rata Produktivitas</span>
+                  <span className="text-[11px] text-[#4C6054]">
+                    Dari {activeMetric.samples || monthlyObservations.length} data observasi bulanan
+                  </span>
+                </div>
+                <div className="text-right">
+                  <span className="text-xl font-black text-[#164A32]">
+                    {activeMetric.avgProductivityTonHa != null ? activeMetric.avgProductivityTonHa.toFixed(2) : '—'}
+                  </span>
+                  <span className="text-xs font-bold text-[#287A4A] ml-1">ton/ha</span>
+                </div>
               </div>
-              <div className="w-full h-2 bg-[#EDF4E5] rounded-full overflow-hidden">
-                <div
-                  className="h-full bg-[#287A4A] rounded-full transition-all duration-500"
-                  style={{ width: `${ndviPct}%` }}
-                />
+
+              {/* 3 Real Agroklimat Indicators */}
+              <div className="flex flex-col gap-3 p-3.5 rounded-xl bg-white border border-[#DDE5DE]">
+                <div className="flex flex-col gap-1">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-[#3C5044] flex items-center gap-1.5 font-medium">
+                      <Sparkles className="w-3.5 h-3.5 text-[#287A4A]" />
+                      Kehijauan Kanopi (NDVI)
+                    </span>
+                    <strong className="text-[#164A32]">
+                      {activeMetric.avgNdvi != null ? activeMetric.avgNdvi.toFixed(3) : '—'}
+                    </strong>
+                  </div>
+                  <div className="w-full h-2 bg-[#ECF3EC] rounded-full overflow-hidden">
+                    <div
+                      className="h-full bg-[#287A4A] rounded-full transition-all duration-500"
+                      style={{ width: `${ndviPct}%` }}
+                    />
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between text-xs pt-1 border-t border-[#E8EFE8]">
+                  <span className="text-[#3C5044] flex items-center gap-1.5 font-medium">
+                    <ThermometerSun className="w-3.5 h-3.5 text-[#D97706]" />
+                    Suhu Permukaan (LST)
+                  </span>
+                  <strong className="text-[#182B20]">
+                    {activeMetric.avgLst != null ? `${activeMetric.avgLst.toFixed(1)} °C` : '—'}
+                  </strong>
+                </div>
+
+                <div className="flex items-center justify-between text-xs pt-1 border-t border-[#E8EFE8]">
+                  <span className="text-[#3C5044] flex items-center gap-1.5 font-medium">
+                    <CloudRain className="w-3.5 h-3.5 text-[#3B8DAD]" />
+                    Curah Hujan Rata-rata
+                  </span>
+                  <strong className="text-[#182B20]">
+                    {activeMetric.avgRainfall != null
+                      ? `${Math.round(activeMetric.avgRainfall).toLocaleString('id-ID')} mm`
+                      : '—'}
+                  </strong>
+                </div>
               </div>
-            </div>
-
-            <div className="flex items-center justify-between text-xs pt-1 border-t border-[#D8E3CC]/60">
-              <span className="text-[#5F7061] flex items-center gap-1.5 font-medium">
-                <ThermometerSun className="w-3.5 h-3.5 text-[#D97706]" />
-                Suhu Permukaan (LST)
-              </span>
-              <strong className="text-[#164A32]">
-                {activeMetric.avgLst != null ? `${activeMetric.avgLst.toFixed(1)} °C` : '—'}
-              </strong>
-            </div>
-
-            <div className="flex items-center justify-between text-xs pt-1 border-t border-[#D8E3CC]/60">
-              <span className="text-[#5F7061] flex items-center gap-1.5 font-medium">
-                <CloudRain className="w-3.5 h-3.5 text-[#3B8DAD]" />
-                Curah Hujan Rata-rata
-              </span>
-              <strong className="text-[#164A32]">
-                {activeMetric.avgRainfall != null
-                  ? `${Math.round(activeMetric.avgRainfall).toLocaleString('id-ID')} mm`
-                  : '—'}
-              </strong>
-            </div>
-          </div>
+            </>
+          )}
 
           {/* Real Monthly Observations Table */}
           {monthlyObservations.length > 0 && (
-            <div className="flex flex-col gap-2">
+            <div className="flex-1 flex flex-col gap-2.5">
               <div className="flex items-center justify-between text-xs px-0.5">
-                <span className="font-bold text-[#164A32] flex items-center gap-1.5">
-                  <CalendarDays className="w-3.5 h-3.5 text-[#287A4A]" />
+                <span className="font-bold text-[#182B20] flex items-center gap-1.5">
+                  <CalendarDays className="w-4 h-4 text-[#287A4A]" />
                   Catatan Bulanan ({selectedYear})
                 </span>
-                <span className="text-[10px] text-[#5F7061]">{monthlyObservations.length} bulan</span>
+                <span className="text-xs font-medium text-[#4C6054]">{monthlyObservations.length} bulan</span>
               </div>
 
-              <div className="max-h-44 overflow-y-auto rounded-xl border border-[#D8E3CC] bg-white divide-y divide-[#EDF4E5]">
+              <div
+                className={`${
+                  compactPanel ? 'flex-1' : 'max-h-44 overflow-y-auto'
+                } rounded-xl border border-[#DDE5DE] bg-white divide-y divide-[#EDF2ED] flex flex-col justify-between`}
+              >
                 {monthlyObservations.map((m) => (
                   <div
                     key={m.month}
-                    className="px-3 py-2 flex items-center justify-between text-[11px] hover:bg-[#FAF7F0] transition-colors"
+                    className="px-3.5 py-2.5 flex items-center justify-between text-[13px] hover:bg-[#F7F9F7] transition-colors"
                   >
-                    <span className="font-bold text-[#164A32] w-10">
+                    <span className="font-bold text-[#182B20] w-11">
                       {MONTH_NAMES[(m.month - 1) % 12] || `Bln ${m.month}`}
                     </span>
-                    <span className="text-[#5F7061]">
-                      NDVI <strong className="text-[#287A4A]">{m.ndvi != null ? m.ndvi.toFixed(2) : '—'}</strong>
+                    <span className="text-[#3C5044]">
+                      NDVI <strong className="text-[#164A32]">{m.ndvi != null ? m.ndvi.toFixed(2) : '—'}</strong>
                     </span>
-                    <span className="text-[#5F7061] hidden sm:inline">
+                    <span className="text-[#3C5044] hidden sm:inline">
                       {m.lst != null ? `${m.lst.toFixed(1)}°C` : '—'}
                     </span>
                     <strong className="text-[#164A32] font-extrabold">

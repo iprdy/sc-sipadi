@@ -13,12 +13,12 @@
             "state": {
               "type": "markdown",
               "state": {
-                "file": "implementations/16-arsitektur-rag-terstruktur-insight-peta.md",
+                "file": "implementations/17-implementasi-peta-satelit-leaflet-geojson-bali.md",
                 "mode": "source",
                 "source": false
               },
               "icon": "lucide-file",
-              "title": "16-arsitektur-rag-terstruktur-insight-peta"
+              "title": "17-implementasi-peta-satelit-leaflet-geojson-bali"
             }
           }
         ]
@@ -190,6 +190,7 @@
   },
   "active": "2cc6d18b24f19355",
   "lastOpenFiles": [
+    "implementations/16-arsitektur-rag-terstruktur-insight-peta.md",
     "implementations/17-implementasi-peta-satelit-leaflet-geojson-bali.md"
   ]
 }

@@ -4,10 +4,10 @@ import { useModelRun } from '../context/ModelRunContext';
 import { apiService } from '../services/apiService';
 import { InsightData } from '../types';
 import { InteractiveFieldMap } from '../components/common/InteractiveFieldMap';
-import { 
+import {
   AlertCircle,
-  Lightbulb, 
-  Award, 
+  Lightbulb,
+  Award,
   CheckCircle2,
   FileCheck2,
   Sparkles,
@@ -222,11 +222,10 @@ export const InsightPage: React.FC = () => {
                     </div>
 
                     <span
-                      className={`inline-flex items-center gap-1 font-bold px-2.5 py-1 rounded-lg text-[11px] shrink-0 ${
-                        isPositive
-                          ? 'bg-[#EDF4E5] text-[#287A4A] border border-[#C8DDAF]'
-                          : 'bg-[#FDECE8] text-[#B54B3A] border border-[#F2C2BA]'
-                      }`}
+                      className={`inline-flex items-center gap-1 font-bold px-2.5 py-1 rounded-lg text-[11px] shrink-0 ${isPositive
+                        ? 'bg-[#EDF4E5] text-[#287A4A] border border-[#C8DDAF]'
+                        : 'bg-[#FDECE8] text-[#B54B3A] border border-[#F2C2BA]'
+                        }`}
                     >
                       {isPositive ? (
                         <TrendingUp className="w-3 h-3" />
@@ -330,8 +329,8 @@ export const InsightPage: React.FC = () => {
                   )}{' '}
                   {negativeDrivers.length > 0
                     ? `Faktor yang sedikit menahan hasil berasal dari ${negativeDrivers
-                        .map((d) => d.feature.split('(')[0].trim())
-                        .join(' dan ')}.`
+                      .map((d) => d.feature.split('(')[0].trim())
+                      .join(' dan ')}.`
                     : 'Tidak ada faktor cuaca ekstrem yang menghambat fase pengisian bulir padi.'}
                 </>
               )}

@@ -10,14 +10,20 @@ import {
   ModelPredictionChart,
 } from '../components/charts/ModelEvaluationCharts';
 
-const METRICS: Array<{ key: keyof ModelMetrics; label: string; percent?: boolean }> = [
-  { key: 'mae', label: 'MAE' },
-  { key: 'rmse', label: 'RMSE' },
-  { key: 'r2', label: 'R²' },
-  { key: 'bias', label: 'Bias' },
-  { key: 'wape_pct', label: 'WAPE', percent: true },
-  { key: 'mape_nonzero_pct', label: 'MAPE', percent: true },
-  { key: 'smape_pct', label: 'SMAPE', percent: true },
+const METRICS: Array<{
+  key: keyof ModelMetrics;
+  label: string;
+  hint: string;
+  direction: string;
+  percent?: boolean;
+}> = [
+  { key: 'mae', label: 'MAE', hint: 'Rata-rata selisih absolut prediksi (ku/ha)', direction: 'Makin kecil makin baik' },
+  { key: 'rmse', label: 'RMSE', hint: 'Akar rata-rata kuadrat galat, peka terhadap selisih besar (ku/ha)', direction: 'Makin kecil makin baik' },
+  { key: 'r2', label: 'R²', hint: 'Kecocokan variasi data yang dijelaskan model (0–1)', direction: 'Makin dekat 1 makin baik' },
+  { key: 'bias', label: 'Bias', hint: 'Kecenderungan rata-rata prediksi terlalu tinggi (+) atau rendah (-)', direction: 'Makin dekat 0 makin baik' },
+  { key: 'wape_pct', label: 'WAPE', hint: 'Persentase kesalahan absolut berbobot total panen', direction: 'Makin kecil makin baik', percent: true },
+  { key: 'mape_nonzero_pct', label: 'MAPE', hint: 'Rata-rata persentase selisih per observasi', direction: 'Makin kecil makin baik', percent: true },
+  { key: 'smape_pct', label: 'SMAPE', hint: 'Rata-rata persentase selisih simetris', direction: 'Makin kecil makin baik', percent: true },
 ];
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
@@ -90,7 +96,7 @@ const sameObservations = (
 const formatKuHa = (value: number) => `${value.toFixed(2)} ku/ha`;
 
 export const ModelComparisonPage: React.FC = () => {
-  const { selectedRegion, setSelectedRegion, regions, currentRegionName } = useFilter();
+  const { selectedRegion, currentRegionName } = useFilter();
   const {
     availableRuns,
     selectedUploadBatchId,
@@ -215,21 +221,19 @@ export const ModelComparisonPage: React.FC = () => {
 
       <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#D8E3CC] bg-[#FFFDF7] p-4">
         <div>
-          <p className="text-xs font-extrabold uppercase text-[#164A32]">Upload batch yang dibandingkan</p>
-          <p className="mt-1 break-all font-mono text-xs text-[#5F7061]">{selectedUploadBatchId}</p>
+          <p className="text-xs font-extrabold uppercase text-[#164A32]">
+            Wilayah Aktif: {currentRegionName}
+          </p>
+          <p className="mt-1 text-[11px] text-[#5F7061]">
+            Mengikuti filter Wilayah di header atas. Prediksi Baseline &amp; Tuned berasal dari batch pelatihan yang sama.
+          </p>
         </div>
-        <label className="flex items-center gap-2 text-xs font-bold text-[#164A32]">
-          Kabupaten/Kota
-          <select
-            value={selectedRegion}
-            onChange={(event) => setSelectedRegion(event.target.value as typeof selectedRegion)}
-            className="rounded-xl border border-[#D8E3CC] bg-white px-3 py-2"
-          >
-            {regions.map((region) => (
-              <option key={region.id} value={region.id}>{region.name}</option>
-            ))}
-          </select>
-        </label>
+        <details className="text-[11px] text-[#5F7061]">
+          <summary className="cursor-pointer font-semibold text-[#164A32]">
+            Info Batch Teknis
+          </summary>
+          <p className="mt-1 break-all font-mono">{selectedUploadBatchId || '—'}</p>
+        </details>
       </section>
 
       <section className="grid grid-cols-1 gap-4 lg:grid-cols-2">
@@ -253,7 +257,9 @@ export const ModelComparisonPage: React.FC = () => {
                   Artifact: {run.artifactStatus === 'available' ? 'tersedia' : run.artifactStatus === 'missing' ? 'tidak ditemukan' : 'tidak diketahui'}
                 </span>
               </div>
-              <p className="mt-2 break-all font-mono text-[11px] text-[#5F7061]">Run ID: {run.runId}</p>
+              <p className="mt-1 text-[11px] text-[#5F7061]">
+                Status model: {run.artifactStatus === 'available' ? 'Siap dipakai' : run.artifactStatus === 'missing' ? 'File model tidak ditemukan' : 'Tidak diketahui'}
+              </p>
               <div className="mt-4 grid grid-cols-2 gap-3 text-xs">
                 {[
                   ['Temporal validation', metrics],
@@ -280,12 +286,19 @@ export const ModelComparisonPage: React.FC = () => {
       </section>
 
       <section className="rounded-2xl border border-[#D8E3CC] bg-[#FFFDF7] p-5">
-        <h2 className="mb-3 text-sm font-extrabold text-[#164A32]">Metrik kedua model</h2>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-extrabold text-[#164A32]">Perbandingan Metrik Evaluasi</h2>
+            <p className="text-[11px] text-[#5F7061]">
+              Arahkan kursor atau baca keterangan di bawah tiap metrik untuk memahami artinya (10 ku/ha = 1 ton/ha).
+            </p>
+          </div>
+        </div>
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[720px] text-left text-xs">
+          <table className="w-full min-w-[760px] text-left text-xs">
             <thead className="bg-[#EDF4E5] text-[#164A32]">
               <tr>
-                <th className="px-3 py-2.5">Metrik</th>
+                <th className="px-3 py-2.5">Metrik &amp; Arti</th>
                 <th className="px-3 py-2.5">Baseline · Validation</th>
                 <th className="px-3 py-2.5">Tuned · Validation</th>
                 <th className="px-3 py-2.5">Baseline · Test 2025</th>
@@ -294,8 +307,16 @@ export const ModelComparisonPage: React.FC = () => {
             </thead>
             <tbody>
               {METRICS.map((metric) => (
-                <tr key={metric.key} className="border-t border-[#E8EFE0]">
-                  <td className="px-3 py-2 font-bold text-[#164A32]">{metric.label}</td>
+                <tr key={metric.key} className="border-t border-[#E8EFE0]" title={`${metric.hint} (${metric.direction})`}>
+                  <td className="px-3 py-2.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-bold text-[#164A32]">{metric.label}</span>
+                      <span className="rounded-md bg-[#EDF4E5] px-1.5 py-0.5 text-[10px] font-semibold text-[#287A4A]">
+                        {metric.direction}
+                      </span>
+                    </div>
+                    <p className="mt-0.5 text-[11px] text-[#5F7061]">{metric.hint}</p>
+                  </td>
                   <td className="px-3 py-2 font-mono">{metricText(baseline.temporalValidationMetrics, metric.key, metric.percent)}</td>
                   <td className="px-3 py-2 font-mono">{metricText(tuned.temporalValidationMetrics, metric.key, metric.percent)}</td>
                   <td className="px-3 py-2 font-mono">{metricText(baseline.finalTestMetrics, metric.key, metric.percent)}</td>
