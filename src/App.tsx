@@ -9,10 +9,7 @@ import { DashboardLayout } from './components/layout/DashboardLayout';
 import { Homepage } from './pages/Homepage';
 import { LoginPage } from './pages/LoginPage';
 import { RegisterPage } from './pages/RegisterPage';
-import { MonitoringPage } from './pages/MonitoringPage';
 import { UnifiedMonitoringPage } from './pages/UnifiedMonitoringPage';
-import { AnalysisPage } from './pages/AnalysisPage';
-import { InsightPage } from './pages/InsightPage';
 import { PredictionModelPage } from './pages/PredictionModelPage';
 import { AboutPage } from './pages/AboutPage';
 import { AdminPage } from './pages/AdminPage';
@@ -34,10 +31,10 @@ export function App() {
               {/* Dashboard Protected/Simulated Routes */}
               <Route path="/dashboard" element={<DashboardLayout />}>
                 <Route index element={<Navigate to="/dashboard/monitoring" replace />} />
-                <Route path="monitoring" element={<MonitoringPage />} />
-                <Route path="monitoring-terpadu" element={<UnifiedMonitoringPage />} />
-                <Route path="analysis" element={<AnalysisPage />} />
-                <Route path="insight" element={<InsightPage />} />
+                <Route path="monitoring" element={<UnifiedMonitoringPage />} />
+                <Route path="monitoring-terpadu" element={<Navigate to="/dashboard/monitoring" replace />} />
+                <Route path="analysis" element={<Navigate to="/dashboard/monitoring?tab=xai" replace />} />
+                <Route path="insight" element={<Navigate to="/dashboard/monitoring?tab=overview" replace />} />
                 <Route path="prediction-model" element={<PredictionModelPage />} />
                 <Route path="model-comparison" element={<ModelComparisonPage />} />
                 <Route path="admin" element={<AdminPage />} />

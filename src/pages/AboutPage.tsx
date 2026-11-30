@@ -142,7 +142,7 @@ export const AboutPage: React.FC = () => {
             Buka Monitoring
           </Link>
           <Link
-            to="/dashboard/analysis"
+            to="/dashboard/monitoring?tab=xai"
             className="px-4 py-2 bg-white border border-[#C8DDAF] text-[#164A32] rounded-xl font-semibold hover:bg-[#FAF7F0] transition-colors"
           >
             Lihat Analisis XAI

@@ -408,7 +408,7 @@ export const UnifiedMonitoringPage: React.FC = () => {
       <div className="flex min-h-[400px] flex-col items-center justify-center gap-3 text-center">
         <AlertCircle className="h-8 w-8 text-amber-700" />
         <span className="max-w-2xl text-sm font-semibold text-[#5F7061]">
-          {runsError || 'Pilih run yang tersedia untuk membuka halaman monitoring terpadu.'}
+          {runsError || 'Pilih run yang tersedia untuk membuka halaman monitoring.'}
         </span>
       </div>
     );
@@ -460,7 +460,7 @@ export const UnifiedMonitoringPage: React.FC = () => {
         <div className="flex items-center gap-3">
           <span className="h-3.5 w-3.5 rounded-full bg-[#164A32] ring-4 ring-[#C5D8C7]/60" />
           <h1 className="text-2xl font-extrabold tracking-tight text-[#164A32] sm:text-3xl">
-            MONITORING TERPADU &amp; ANALISIS
+            MONITORING
           </h1>
         </div>
         <p className="max-w-3xl text-sm leading-relaxed text-[#354A3E] sm:text-[15px]">
@@ -472,7 +472,7 @@ export const UnifiedMonitoringPage: React.FC = () => {
 
       {/* 3-Tab Navigation Bar */}
       <nav
-        aria-label="Sub-halaman Monitoring Terpadu"
+        aria-label="Sub-halaman Monitoring"
         className="grid grid-cols-1 gap-2 rounded-2xl border border-[#CDD9CC] bg-[#FAF8F2] p-2 shadow-sm sm:grid-cols-3"
       >
         {TAB_OPTIONS.map((tab) => {

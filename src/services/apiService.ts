@@ -1,6 +1,9 @@
 import {
   AleFeatureData,
   ArtifactStatus,
+  ChatAskRequest,
+  ChatAskResponse,
+  ChatSuggestionResponse,
   InsightData,
   ModelKey,
   ModelMetrics,
@@ -495,6 +498,29 @@ export const apiService = {
       supervisedRows: result.supervised_rows,
       runs,
     };
+  },
+
+  async getChatSuggestions(
+    region: RegionId,
+    year: number,
+    runId?: string | null,
+    activeTab = 'overview',
+  ): Promise<ChatSuggestionResponse> {
+    const query = new URLSearchParams({
+      region,
+      year: String(year),
+      active_tab: activeTab,
+    });
+    if (runId) query.set('run_id', runId);
+    return request<ChatSuggestionResponse>(`/chat/suggestions?${query.toString()}`);
+  },
+
+  async askChatbot(payload: ChatAskRequest): Promise<ChatAskResponse> {
+    return request<ChatAskResponse>('/chat/ask', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
   },
 };
 

@@ -308,3 +308,60 @@ export interface AuthState {
   isAuthenticated: boolean;
   user: UserProfile | null;
 }
+
+
+// Stateless Clarification Chatbot Types
+export interface ChatCitation {
+  type: 'dataset' | 'xai' | 'model' | 'insight' | 'knowledge';
+  label: string;
+  detail: string;
+}
+
+export interface ChatAskRequest {
+  message: string;
+  run_id?: string | null;
+  region?: RegionId | string;
+  year?: number;
+  active_tab?: string;
+}
+
+export interface ChatAskResponse {
+  reply: string;
+  citations: ChatCitation[];
+  suggestedFollowups: string[];
+  resolvedContext: {
+    runId: string | null;
+    modelName: string;
+    regionId: string;
+    regionName: string;
+    year: number;
+    activeTab: string;
+    intent: string;
+  };
+  outOfScope: boolean;
+  aiMeta: {
+    model: string;
+    fallback: boolean;
+    latencyMs: number;
+    outputTokenCap: number;
+  };
+}
+
+export interface ChatSuggestionResponse {
+  regionId: string;
+  regionName: string;
+  year: number;
+  activeTab: string;
+  suggestions: string[];
+}
+
+export interface ChatClarificationItem {
+  id: string;
+  question: string;
+  reply: string;
+  citations: ChatCitation[];
+  suggestedFollowups: string[];
+  outOfScope: boolean;
+  contextLabel: string;
+  aiMeta: ChatAskResponse['aiMeta'];
+}

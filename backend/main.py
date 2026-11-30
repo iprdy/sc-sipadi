@@ -1,12 +1,14 @@
 import json
 import logging
 import math
+import time
 import uuid
+from collections import defaultdict
 from datetime import date, datetime
 from pathlib import Path
-from typing import Dict, Optional
+from typing import Dict, List, Optional
 import pandas as pd
-from fastapi import Depends, FastAPI, File, HTTPException, UploadFile, status
+from fastapi import Depends, FastAPI, File, HTTPException, Request, UploadFile, status
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from sqlalchemy import UniqueConstraint, inspect
@@ -29,6 +31,11 @@ from backend.ml_engine import (
 from backend.model_config import get_all_model_configs, get_model_config
 from backend.models import DatasetRecord, InsightSummary, TrainingRun, User
 from backend.rag_engine import get_or_create_insight_synthesis
+from backend.chat_rag import (
+    BALI_REGIONS,
+    answer_clarification_question,
+    build_chat_suggestions,
+)
 from backend.validator import validate_dataset
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -1266,3 +1273,87 @@ def get_analysis_data(
         "features": shap_results,
         "ale": ale_curves,
     }
+
+
+
+CHAT_RATE_WINDOW_SECONDS = 60.0
+CHAT_RATE_MAX_REQUESTS = 15
+_chat_rate_buckets: Dict[str, List[float]] = defaultdict(list)
+
+
+class ChatAskPayload(BaseModel):
+    message: str
+    run_id: Optional[str] = None
+    region: Optional[str] = "tabanan"
+    year: Optional[int] = 2025
+    active_tab: Optional[str] = "overview"
+
+
+def _enforce_chat_rate_limit(client_host: str):
+    now = time.monotonic()
+    recent = [
+        ts for ts in _chat_rate_buckets[client_host]
+        if now - ts < CHAT_RATE_WINDOW_SECONDS
+    ]
+    if len(recent) >= CHAT_RATE_MAX_REQUESTS:
+        raise HTTPException(
+            status_code=429,
+            detail="Terlalu banyak pertanyaan dalam satu menit. Mohon tunggu sebentar sebelum bertanya lagi.",
+        )
+    recent.append(now)
+    _chat_rate_buckets[client_host] = recent
+
+
+@app.get("/api/chat/suggestions")
+def get_chat_suggestions(
+    region: Optional[str] = "tabanan",
+    year: Optional[int] = 2025,
+    run_id: Optional[str] = None,
+    active_tab: Optional[str] = "overview",
+    db: Session = Depends(get_db),
+):
+    _select_training_run(db, run_id) if run_id else None
+    norm_region = _normalize_region_name(region or "tabanan")
+    region_name = BALI_REGIONS.get(norm_region, (region or "Tabanan").title())
+    target_year = year or 2025
+    tab = (active_tab or "overview").strip().lower()
+    return {
+        "regionId": norm_region,
+        "regionName": region_name,
+        "year": target_year,
+        "activeTab": tab,
+        "suggestions": build_chat_suggestions(
+            region_name=region_name,
+            year=target_year,
+            active_tab=tab,
+        ),
+    }
+
+
+@app.post("/api/chat/ask")
+def ask_chat_clarification(
+    payload: ChatAskPayload,
+    request: Request,
+    db: Session = Depends(get_db),
+):
+    cleaned_message = " ".join((payload.message or "").split())
+    if not cleaned_message:
+        raise HTTPException(status_code=400, detail="Pertanyaan tidak boleh kosong.")
+    if len(cleaned_message) > 400:
+        raise HTTPException(
+            status_code=400,
+            detail="Pertanyaan terlalu panjang (maksimal 400 karakter agar tetap fokus dan ringkas).",
+        )
+
+    client_host = request.client.host if request.client else "local"
+    _enforce_chat_rate_limit(client_host)
+
+    run = _select_training_run(db, payload.run_id)
+    return answer_clarification_question(
+        db=db,
+        run=run,
+        message=cleaned_message,
+        region=payload.region,
+        year=payload.year,
+        active_tab=payload.active_tab or "overview",
+    )

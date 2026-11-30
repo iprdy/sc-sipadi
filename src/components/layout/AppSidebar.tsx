@@ -3,10 +3,7 @@ import { NavLink, Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { 
   Sprout, 
-  BarChart3, 
   LayoutDashboard,
-  Network, 
-  Lightbulb, 
   Info, 
   LogOut, 
   Home,
@@ -44,16 +41,10 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
 
   const navItems: NavItem[] = [
     {
-      label: 'Monitoring Terpadu',
-      path: '/dashboard/monitoring-terpadu',
-      icon: LayoutDashboard,
-      desc: 'Peta, Insight AI & XAI',
-    },
-    {
       label: 'Monitoring',
       path: '/dashboard/monitoring',
-      icon: BarChart3,
-      desc: 'Agroklimat & Tren',
+      icon: LayoutDashboard,
+      desc: 'Peta, Insight AI & XAI',
     },
     {
       label: 'Prediksi Model',
@@ -62,22 +53,10 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
       desc: 'Prediksi produktivitas',
     },
     {
-      label: 'Analysis (XAI)',
-      path: '/dashboard/analysis',
-      icon: Network,
-      desc: 'SHAP & Efek ALE',
-    },
-    {
       label: 'Perbandingan Model',
       path: '/dashboard/model-comparison',
       icon: Layers,
       desc: 'Baseline & Tuned',
-    },
-    {
-      label: 'Insight & Peta',
-      path: '/dashboard/insight',
-      icon: Lightbulb,
-      desc: 'Petak Sawah & Spasial',
     },
     ...(isAdmin ? [{
       label: 'Upload Data',

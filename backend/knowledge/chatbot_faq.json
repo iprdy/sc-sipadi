@@ -1,0 +1,55 @@
+{
+  "glossary": {
+    "ndvi": {
+      "title": "Tingkat Kehijauan & Kerapatan Daun (NDVI)",
+      "keywords": ["ndvi", "kehijauan", "kanopi", "indeks daun", "vegetasi"],
+      "answer": "NDVI mengukur seberapa rimbun dan hijau daun padi dari pantauan satelit (skala 0 sampai 1). Rentang sehat umumnya antara 0.58 sampai 0.72. Jika di bawah 0.58 artinya daun masih jarang, sedangkan di atas 0.72 daun sudah sangat lebat dan mendekati titik jenuh."
+    },
+    "lst": {
+      "title": "Suhu Permukaan Tanah (LST)",
+      "keywords": ["lst", "suhu permukaan", "suhu tanah", "panas", "stres panas"],
+      "answer": "LST adalah suhu panas permukaan lahan sawah yang direkam satelit dalam derajat Celsius. Suhu nyaman untuk tanaman padi berada di kisaran 29 sampai 32 °C. Jika melebihi 32 °C, sawah mulai terasa panas berlebih sehingga pengairan perlu dijaga agar bulir terisi baik."
+    },
+    "rainfall": {
+      "title": "Curah Hujan Bulanan",
+      "keywords": ["rainfall", "curah hujan", "hujan", "mm/bulan", "hidrologi", "air"],
+      "answer": "Curah hujan menunjukkan banyak air hujan rata-rata dalam satu bulan (satuan milimeter per bulan). Di bawah 125 mm/bulan tergolong kering sehingga butuh giliran irigasi ketat, 125 sampai 210 mm/bulan cukup seimbang, dan di atas 210 mm/bulan perlu waspada genangan serta penyakit jamur."
+    },
+    "satuan": {
+      "title": "Perbedaan Satuan ton/ha dan ku/ha",
+      "keywords": ["ku/ha", "ton/ha", "kuintal", "satuan", "konversi", "produktivitas"],
+      "answer": "Keduanya sama-sama mengukur hasil panen padi per satu hektare lahan. Bedanya hanya skala: 1 ton/ha sama persis dengan 10 ku/ha (kuintal per hektare). Contohnya, 6.25 ton/ha sama nilainya dengan 62.5 ku/ha."
+    },
+    "lag1": {
+      "title": "Hasil Panen Bulan Lalu (Lag-1 & Rolling-3)",
+      "keywords": ["lag", "lag-1", "lag1", "rolling", "roll3", "bulan lalu", "3 bulan"],
+      "answer": "Hasil Panen Bulan Lalu (Lag-1) dan Rata-rata Panen 3 Bulan Terakhir (Rolling-3) mencatat kondisi panen pada bulan-bulan sebelumnya di kabupaten yang sama. AI memakainya karena kondisi sawah dan musim tanam biasanya berlanjut secara bertahap dari bulan ke bulan."
+    },
+    "shap": {
+      "title": "Grafik Faktor Penentu AI (SHAP)",
+      "keywords": ["shap", "xai", "faktor penentu", "kontribusi", "explainable"],
+      "answer": "Grafik SHAP menunjukkan faktor mana yang paling besar mendorong perkiraan panen AI menjadi lebih tinggi atau lebih rendah. Semakin panjang batang atau semakin besar persennya, semakin kuat pengaruh faktor tersebut terhadap hasil tebakan model."
+    },
+    "ale": {
+      "title": "Grafik Perubahan Kondisi (ALE)",
+      "keywords": ["ale", "kurva efek", "efek rata-rata"],
+      "answer": "Grafik ALE memperlihatkan rata-rata perubahan tebakan panen jika satu kondisi naik atau turun, sementara kondisi lain dianggap tetap. Jika garis grafik menanjak, artinya kenaikan faktor tersebut cenderung menaikkan perkiraan panen."
+    },
+    "model_b": {
+      "title": "Perbedaan XGBoost Baseline, Tuned, dan Arti R² / RMSE / MAE",
+      "keywords": ["r2", "r²", "rmse", "mae", "wape", "mape", "baseline", "tuned", "model b", "akurasi"],
+      "answer": "Model B memprediksi hasil panen memakai 10 informasi kondisi sawah dan riwayat panen. Nilai R² mendekati 1 (atau 100%) berarti tebakan makin tepat mengikuti pola nyata, sedangkan RMSE dan MAE menunjukkan rata-rata selisih tebakan model dalam satuan ku/ha sehingga semakin kecil nilainya berarti model semakin akurat."
+    },
+    "null_data": {
+      "title": "Kenapa Ada Bulan yang Datanya Kosong",
+      "keywords": ["kosong", "null", "tidak ada data", "bolong", "hilang", "17"],
+      "answer": "Pada dataset resmi SIPADI 2018 sampai 2025 terdapat 17 bulan tertentu yang memang tidak memiliki catatan produktivitas panen (kosong). Sistem SIPADI sengaja tidak mengarang atau mengisi angka perkiraan untuk bulan yang kosong tersebut agar kejujuran data tetap terjaga."
+    }
+  },
+  "scope_topics": [
+    "Hasil panen padi Bali 2018 sampai 2025 per kabupaten/kota",
+    "Perbandingan panen, NDVI, suhu LST, dan curah hujan antar daerah",
+    "Penjelasan grafik tren bulanan, data kosong, SHAP, dan kurva ALE",
+    "Akurasi perbandingan model XGBoost Baseline vs Tuned dan saran lapangan"
+  ]
+}
