@@ -11,7 +11,7 @@ SIPADI adalah platform web analitik pertanian presisi yang mengintegrasikan data
   - **SHAP (Shapley Additive exPlanations):** Mengurai faktor pendorong positif dan pembatas negatif per petak sawah.
   - **ALE (Accumulated Local Effects):** Menampilkan kurva respon marjinal non-linear tanpa bias korelasi antar-fitur.
 - **Insight & Peta Spasial Petak Sawah:** Peta interaktif poligon petak sawah dengan zonasi klasifikasi hasil panen (*Optimal, Tinggi, Waspada, Rendah*).
-- **Pelatihan Model:** Admin dapat mengunduh template CSV Master Dataset dan melatih XGBoost Baseline, XGBoost Tuned, serta Random Forest.
+- **Pelatihan Model:** Admin dapat mengunduh template CSV Master Dataset dan melatih XGBoost Baseline/Tuned, Random Forest, CatBoost, LightGBM, SVR, serta LSTM dengan window 12 bulan.
 - **Mini-Rail Responsive Layout:** Sidebar adaptif yang dapat diciutkan (*collapsible*) melalui logo SIPADI untuk ruang kerja analitik yang lebih leluasa.
 
 ---

@@ -23,6 +23,7 @@ from backend.ml_engine import (
     FEATURES,
     VALIDATION_SCHEME,
     build_prediction_features,
+    build_lstm_prediction_features,
     load_model_artifact,
     run_research_training,
 )
@@ -371,6 +372,10 @@ async def upload_dataset(
             configs["xgboost_baseline"],
             configs["xgboost_tuned"],
             configs["random_forest"],
+            configs["catboost"],
+            configs["lightgbm"],
+            configs["svr"],
+            configs["lstm"],
         ]
         trainings = []
         for config in model_configs:
@@ -407,7 +412,9 @@ async def upload_dataset(
             )
 
         baseline_training = trainings[0][1]
-        for _, training in trainings[1:]:
+        for config, training in trainings[1:]:
+            if config["algorithm"] == "lstm":
+                continue
             if (
                 baseline_training["temporal_validation_origins"]["Origin"].tolist()
                 != training["temporal_validation_origins"]["Origin"].tolist()
@@ -423,7 +430,7 @@ async def upload_dataset(
                 != origin_signature(training["final_test_predictions"])
             ):
                 raise RuntimeError(
-                    "Kedua eksperimen menghasilkan origin/baris evaluasi berbeda."
+                    "Eksperimen menghasilkan origin/baris evaluasi berbeda."
                 )
 
         training_runs = []
@@ -759,8 +766,12 @@ def predict_yield(payload: PredictionRequest, db: Session = Depends(get_db)):
 
     history = pd.DataFrame([
         {
+            "Kabupaten": record.kabupaten,
             "Tahun": record.tahun,
             "Bulan": record.bulan,
+            "NDVI": record.ndvi,
+            "LST": record.lst,
+            "Rainfall": record.rainfall,
             "Produktivitas": record.produktivitas,
         }
         for record in region_records
@@ -799,7 +810,18 @@ def predict_yield(payload: PredictionRequest, db: Session = Depends(get_db)):
                 status_code=409,
                 detail="Artifact tidak berisi Pipeline prediksi yang valid.",
             )
-        predicted_yield = float(model.predict(input_features)[0])
+        model_input = input_features
+        if artifact.get("algorithm") == "lstm":
+            model_config = artifact.get("model_config") or {}
+            try:
+                model_input = build_lstm_prediction_features(
+                    history,
+                    input_features,
+                    model_config.get("sequence_categories", []),
+                )
+            except ValueError as exc:
+                raise HTTPException(status_code=422, detail=str(exc)) from None
+        predicted_yield = float(model.predict(model_input)[0])
         if not math.isfinite(predicted_yield):
             raise HTTPException(
                 status_code=500,
