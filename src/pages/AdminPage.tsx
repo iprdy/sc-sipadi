@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   Cpu,
   Database,
+  Download,
   FileSpreadsheet,
   Loader2,
   Lock,
@@ -43,10 +44,56 @@ const formatTime = (value: string | null) => {
   return Number.isNaN(date.getTime()) ? value : date.toLocaleString('id-ID');
 };
 
+const MODEL_UI_MAP: Record<string, { label: string; accent: string; badge: string; color: string }> = {
+  xgboost_baseline: {
+    label: 'XGBoost Baseline',
+    accent: 'border-[#C8DDAF]',
+    badge: 'bg-[#EDF4E5] text-[#164A32]',
+    color: '#287A4A',
+  },
+  xgboost_tuned: {
+    label: 'XGBoost Tuned',
+    accent: 'border-[#EADBAC]',
+    badge: 'bg-[#FFF4DE] text-[#765A18]',
+    color: '#C58B2A',
+  },
+  random_forest: {
+    label: 'Random Forest',
+    accent: 'border-[#C9D8E8]',
+    badge: 'bg-[#EAF1F8] text-[#31577D]',
+    color: '#4C78A8',
+  },
+  catboost: {
+    label: 'CatBoost',
+    accent: 'border-[#DCCCE8]',
+    badge: 'bg-[#F3ECF8] text-[#5B2C6F]',
+    color: '#8E44AD',
+  },
+  lightgbm: {
+    label: 'LightGBM',
+    accent: 'border-[#BCE3DA]',
+    badge: 'bg-[#E6F7F3] text-[#116453]',
+    color: '#16A085',
+  },
+  svr: {
+    label: 'SVR',
+    accent: 'border-[#EED2BC]',
+    badge: 'bg-[#FDF0E6] text-[#873600]',
+    color: '#D35400',
+  },
+  lstm: {
+    label: 'LSTM (12 Bulan)',
+    accent: 'border-[#CBD5DF]',
+    badge: 'bg-[#ECF1F6] text-[#2C3E50]',
+    color: '#2C3E50',
+  },
+};
+
 const modelStyle = (modelKey: TrainingRun['modelKey']) =>
-  modelKey === 'xgboost_tuned'
-    ? { accent: 'border-[#EADBAC]', badge: 'bg-[#FFF4DE] text-[#765A18]', color: '#C58B2A' }
-    : { accent: 'border-[#C8DDAF]', badge: 'bg-[#EDF4E5] text-[#164A32]', color: '#287A4A' };
+  (modelKey && MODEL_UI_MAP[modelKey]) || MODEL_UI_MAP.xgboost_baseline;
+
+const modelLabel = (modelKey: TrainingRun['modelKey']) =>
+  (modelKey && MODEL_UI_MAP[modelKey]?.label) || 'Model';
 
 export const AdminPage: React.FC = () => {
   const { user, login } = useAuth();
@@ -112,8 +159,8 @@ export const AdminPage: React.FC = () => {
       setFileInputKey((key) => key + 1);
       try {
         const batchRuns = await refreshRuns(uploaded.uploadBatchId);
-        if (batchRuns.length !== 2) {
-          setError('Upload selesai, tetapi pasangan Baseline dan Tuned belum dapat dimuat lengkap.');
+        if (batchRuns.length !== uploaded.runs.length) {
+          setError('Upload selesai, tetapi seluruh hasil model belum dapat dimuat.');
         }
       } catch {
         setError('Upload selesai, tetapi daftar run tidak dapat dimuat ulang. Coba muat ulang hasil.');
@@ -147,13 +194,27 @@ export const AdminPage: React.FC = () => {
             UPLOAD DATA &amp; PELATIHAN MODEL
           </h1>
           <span className="ml-auto hidden rounded-full border border-[#C8DDAF] bg-[#EDF4E5] px-3 py-1 text-xs font-bold text-[#287A4A] sm:inline">
-            XGBoost Baseline + Tuned
+            7 Model: XGBoost, RF, CatBoost, LightGBM, SVR, LSTM
           </span>
         </div>
         <p className="max-w-3xl text-xs text-[#5F7061] sm:text-sm">
-          Satu upload menjalankan dua eksperimen berurutan pada Master Dataset yang sama. Kedua hasil disimpan untuk dibandingkan; sistem tidak memilih pemenang otomatis.
+          Satu upload menjalankan tujuh eksperimen model berurutan pada Master Dataset yang sama. Hasil disimpan untuk dibandingkan; sistem tidak memilih pemenang otomatis.
         </p>
       </section>
+
+      <div className="flex flex-col gap-3 rounded-2xl border border-[#D8E3CC] bg-[#FAF7F0] p-4 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-xs leading-relaxed text-[#5F7061]">
+          Unduh template Master Padi berisi 864 baris contoh untuk 9 kabupaten/kota dari Januari 2018 hingga Desember 2025. Ganti nilainya sesuai dataset sebelum mengunggah.
+        </p>
+        <a
+          href="/template_master_dataset.csv"
+          download
+          className="flex shrink-0 items-center justify-center gap-2 rounded-xl border border-[#C8DDAF] bg-white px-4 py-2.5 text-xs font-bold text-[#287A4A] transition-colors hover:bg-[#F4F8EE]"
+        >
+          <Download className="h-4 w-4" />
+          Unduh Template CSV
+        </a>
+      </div>
 
       {user && !isAdmin && (
         <section className="mx-auto flex max-w-lg flex-col items-center gap-3 rounded-2xl border border-[#D8E3CC] bg-[#FAF7F0] p-8 text-center">
@@ -228,6 +289,12 @@ export const AdminPage: React.FC = () => {
                 Kabupaten, Tahun, Bulan, Luas_Panen_ha, Produksi_ton, Produktivitas, NDVI, LST, Rainfall, Status_LST
               </p>
               <p className="mt-1 text-[10px] text-[#5F7061]">Nilai target Produktivitas boleh kosong.</p>
+              <p className="mt-1 text-[10px] leading-relaxed text-[#5F7061]">
+                Isi data bulanan secara berurutan dan lengkap untuk setiap kabupaten/kota. Kolom lingkungan (NDVI, LST, Rainfall) dan Status_LST wajib terisi.
+              </p>
+              <p className="mt-1 text-[10px] leading-relaxed text-[#5F7061]">
+                Untuk evaluasi model, siapkan panel bulanan lengkap dari Januari 2018 hingga Desember 2025.
+              </p>
             </div>
 
             <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-[#C8DDAF] bg-white p-6 text-center transition-colors hover:border-[#287A4A] hover:bg-[#F4F8EE]">
@@ -271,18 +338,18 @@ export const AdminPage: React.FC = () => {
               {loading ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />
-                  <span>Melatih Baseline lalu Tuned...</span>
+                  <span>Melatih seluruh model...</span>
                 </>
               ) : (
                 <>
                   <Cpu className="h-4 w-4" />
-                  <span>Validasi &amp; Latih Dua Model</span>
+                  <span>Validasi &amp; Latih Semua Model</span>
                 </>
               )}
             </button>
             {loading && (
               <p className="text-center text-[11px] text-[#5F7061]">
-                Permintaan upload tunggal sedang diproses backend secara berurutan.
+                Ketujuh model diproses backend secara berurutan.
               </p>
             )}
           </section>
@@ -311,12 +378,12 @@ export const AdminPage: React.FC = () => {
                 <Loader2 className="h-7 w-7 animate-spin text-[#287A4A]" />
                 <p className="text-sm text-[#5F7061]">Memuat batch training terbaru...</p>
               </div>
-            ) : displayRuns.length !== 2 ? (
+            ) : displayRuns.length === 0 ? (
               <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
                 <FileSpreadsheet className="h-12 w-12 text-[#287A4A]/50" />
-                <p className="text-sm font-semibold text-[#164A32]">Pasangan model belum tersedia.</p>
+                <p className="text-sm font-semibold text-[#164A32]">Hasil model belum tersedia.</p>
                 <p className="max-w-md text-xs text-[#5F7061]">
-                  {runsError || 'Unggah Master Dataset untuk membuat Baseline dan Tuned pada batch yang sama.'}
+                  {runsError || 'Unggah Master Dataset untuk melatih model pada batch yang sama.'}
                 </p>
               </div>
             ) : (
@@ -334,7 +401,7 @@ export const AdminPage: React.FC = () => {
                         <div className="flex items-start justify-between gap-2">
                           <div>
                             <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${style.badge}`}>
-                              {run.modelKey === 'xgboost_tuned' ? 'XGBoost Tuned' : 'XGBoost Baseline'}
+                              {modelLabel(run.modelKey)}
                             </span>
                             <h3 className="mt-2 text-sm font-extrabold text-[#164A32]">{run.modelName}</h3>
                           </div>
@@ -444,7 +511,7 @@ export const AdminPage: React.FC = () => {
                           <th className="px-3 py-2.5">Evaluasi / Metrik</th>
                           {displayRuns.map((run) => (
                             <th key={run.runId} colSpan={2} className="px-3 py-2.5 text-center">
-                              {run.modelKey === 'xgboost_tuned' ? 'XGBoost Tuned' : 'XGBoost Baseline'}
+                              {modelLabel(run.modelKey)}
                             </th>
                           ))}
                         </tr>

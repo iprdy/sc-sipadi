@@ -62,8 +62,18 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return data as T;
 }
 
+const VALID_MODEL_KEYS: ReadonlySet<ModelKey> = new Set([
+  'xgboost_baseline',
+  'xgboost_tuned',
+  'random_forest',
+  'catboost',
+  'lightgbm',
+  'svr',
+  'lstm',
+]);
+
 function isModelKey(value: unknown): value is ModelKey {
-  return value === 'xgboost_baseline' || value === 'xgboost_tuned';
+  return typeof value === 'string' && VALID_MODEL_KEYS.has(value as ModelKey);
 }
 
 function mapRun(run: RunResponse): TrainingRun {

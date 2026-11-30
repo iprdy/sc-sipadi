@@ -196,6 +196,7 @@ def _classify_intent(entities: Dict[str, Any], active_tab: str) -> str:
     domain_signals = (
         "padi", "panen", "gabah", "sawah", "ndvi", "lst", "hujan", "rainfall",
         "produktivitas", "ku/ha", "ton/ha", "shap", "ale", "xgboost", "model",
+        "random forest", "catboost", "lightgbm", "svr", "lstm",
         "baseline", "tuned", "r2", "r²", "rmse", "mae", "wape", "grafik",
         "peta", "peringkat", "ranking", "wilayah", "kabupaten", "kota", "bali",
         "bulan", "tahun", "kosong", "null", "lag", "status", "prediksi",
@@ -225,16 +226,19 @@ def _classify_intent(entities: Dict[str, Any], active_tab: str) -> str:
         if not any(p in q for p in clarification_phrases):
             return "out_of_scope"
 
-    # Comparison intent
+    model_keywords = (
+        "baseline", "tuned", "random forest", "catboost", "lightgbm", "svr", "lstm",
+        "akurasi", "r2", "r²", "rmse", "mae", "wape", "error", "tebakan model", "evaluasi model",
+    )
     if (
         len(entities["regions_found"]) >= 2
         or len(entities["years_found"]) >= 2
         or any(k in q for k in ("banding", "bedanya", "perbandingan", "dibanding", " vs ", "versus"))
     ):
-        # Distinguish "bedanya ku/ha dan ton/ha" or "bedanya baseline dan tuned"
+        # Distinguish "bedanya ku/ha dan ton/ha" or model comparison
         if any(k in q for k in ("ku/ha", "ton/ha", "satuan")):
             return "glossary_direct"
-        if any(k in q for k in ("baseline", "tuned", "model b", "r2", "r²", "rmse", "mae")):
+        if any(k in q for k in ("baseline", "tuned", "random forest", "catboost", "lightgbm", "svr", "lstm", "model b", "r2", "r²", "rmse", "mae")):
             return "model_clarification"
         if len(entities["regions_found"]) >= 2 or len(entities["years_found"]) >= 2 or "banding" in q or "dibanding" in q:
             return "comparison"
@@ -247,7 +251,7 @@ def _classify_intent(entities: Dict[str, Any], active_tab: str) -> str:
     if is_definition_ask and not mentions_local_data and active_tab != "xai":
         return "glossary_direct"
 
-    if any(k in q for k in ("baseline", "tuned", "akurasi", "r2", "r²", "rmse", "mae", "wape", "error", "tebakan model", "evaluasi model")):
+    if any(k in q for k in model_keywords):
         return "model_clarification"
 
     if any(k in q for k in ("shap", "ale", "xai", "faktor penentu", "faktor pengaruh", "paling berpengaruh", "kurva", "lag-1", "lag 1", "rolling", "bulan lalu")):

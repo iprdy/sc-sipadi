@@ -17,6 +17,16 @@ interface AppHeaderProps {
   isSidebarExpanded: boolean;
 }
 
+const MODEL_DOT_COLOR: Record<string, string> = {
+  xgboost_baseline: 'bg-[#287A4A]',
+  xgboost_tuned: 'bg-[#C58B2A]',
+  random_forest: 'bg-[#4C78A8]',
+  catboost: 'bg-[#8E44AD]',
+  lightgbm: 'bg-[#16A085]',
+  svr: 'bg-[#D35400]',
+  lstm: 'bg-[#2C3E50]',
+};
+
 const MONTH_NAMES_CSV = [
   'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
   'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
@@ -163,7 +173,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({ isSidebarExpanded }) => {
           >
             <span
               className={`w-2 h-2 rounded-full ${
-                selectedModelKey === 'xgboost_tuned' ? 'bg-[#C58B2A]' : 'bg-[#287A4A]'
+                (selectedModelKey && MODEL_DOT_COLOR[selectedModelKey]) || 'bg-[#287A4A]'
               }`}
             />
             <span className="text-[11px] text-[#566A5D] font-medium hidden sm:inline">Model:</span>
@@ -179,9 +189,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({ isSidebarExpanded }) => {
               </option>
               {availableRuns.map((run) => (
                 <option key={run.runId} value={run.runId}>
-                  {run.modelKey === 'xgboost_baseline'
-                    ? 'XGBoost Baseline'
-                    : 'XGBoost Tuned'}
+                  {run.modelName}
                 </option>
               ))}
             </select>

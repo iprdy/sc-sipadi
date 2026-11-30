@@ -425,10 +425,18 @@ export const UnifiedMonitoringPage: React.FC = () => {
     activeTab === 'xai' && analysisKey && analysisLoadedKey !== analysisKey,
   );
 
-  const predictionLabel =
-    selectedModelKey === 'xgboost_tuned' ? 'XGBoost Tuned' : 'XGBoost Baseline';
+  const MODEL_COLORS: Record<string, string> = {
+    xgboost_baseline: '#287A4A',
+    xgboost_tuned: '#C58B2A',
+    random_forest: '#4C78A8',
+    catboost: '#8E44AD',
+    lightgbm: '#16A085',
+    svr: '#D35400',
+    lstm: '#2C3E50',
+  };
+  const predictionLabel = selectedRun.modelName || 'XGBoost Baseline';
   const predictionColor =
-    selectedModelKey === 'xgboost_tuned' ? '#C58B2A' : '#287A4A';
+    (selectedModelKey && MODEL_COLORS[selectedModelKey]) || '#287A4A';
 
   // Derived values for Overview Tab
   const ranking = insightData?.regionalRanking || [];

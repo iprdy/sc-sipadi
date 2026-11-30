@@ -28,14 +28,15 @@ import numpy as np
 import pandas as pd
 import shap
 
-from sklearn.compose import ColumnTransformer
+from sklearn.compose import ColumnTransformer, TransformedTargetRegressor
 from sklearn.metrics import (
     mean_absolute_error,
     mean_squared_error,
     r2_score,
 )
+from sklearn.model_selection import RandomizedSearchCV, TimeSeriesSplit
 from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import OneHotEncoder
+from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
 from xgboost import XGBRegressor
 
@@ -103,6 +104,16 @@ MASTER_REQUIRED_COLUMNS = [
 ]
 
 RANDOM_STATE = 42
+LSTM_SEQUENCE_LENGTH = 12
+LSTM_SEQUENCE_FEATURES = [
+    "Produktivitas_lag1",
+    "Produktivitas_roll3_lag1",
+    "NDVI",
+    "LST",
+    "Rainfall",
+    "sin_month",
+    "cos_month",
+]
 
 # Backward-compatible constant. The active configuration is maintained in
 # model_config.py so estimator and parameters can be changed in one place.
@@ -339,11 +350,11 @@ def build_prediction_features(
 # PREPROCESSOR AND MODEL PIPELINE
 # ============================================================
 
-def build_preprocessor() -> ColumnTransformer:
+def build_preprocessor(scaled: bool = False) -> ColumnTransformer:
     """
     One-Hot Encode Kabupaten.
-    Numeric variables are passed through unchanged; tree-based XGBoost
-    does not require standard scaling.
+    Numeric variables are passed through for tree models and standardized
+    for SVR.
     """
     try:
         one_hot = OneHotEncoder(
@@ -360,7 +371,11 @@ def build_preprocessor() -> ColumnTransformer:
     return ColumnTransformer(
         transformers=[
             ("district", one_hot, CATEGORICAL_FEATURES),
-            ("numeric", "passthrough", NUMERIC_FEATURES),
+            (
+                "numeric",
+                StandardScaler() if scaled else "passthrough",
+                NUMERIC_FEATURES,
+            ),
         ],
         remainder="drop",
         verbose_feature_names_out=True,
@@ -381,6 +396,14 @@ def _resolve_model_config(
             "algorithm": model_config.get("algorithm"),
             "params": dict(model_config.get("params") or {}),
         }
+        for key in (
+            "tuning",
+            "sequence_categories",
+            "sequence",
+            "interpretation",
+        ):
+            if key in model_config:
+                config[key] = model_config[key]
 
     required = ("model_key", "name", "algorithm", "params")
     if any(not config.get(key) for key in required):
@@ -393,6 +416,271 @@ def _resolve_model_config(
             f"Pilihan: {sorted(MODEL_REGISTRY)}"
         )
     return config
+
+
+def _encode_lstm_window(
+    window: pd.DataFrame,
+    categories: List[str],
+) -> np.ndarray:
+    if len(window) != LSTM_SEQUENCE_LENGTH:
+        raise ValueError("Urutan LSTM harus berisi tepat 12 bulan.")
+
+    encoded = []
+    for _, row in window.iterrows():
+        values = row[LSTM_SEQUENCE_FEATURES].to_numpy(dtype=float)
+        district = str(row["Kabupaten"])
+        district_encoding = np.asarray(
+            [float(district == category) for category in categories],
+            dtype=float,
+        )
+        encoded.append(np.concatenate((values, district_encoding)))
+    return np.asarray(encoded, dtype=float).reshape(1, -1)[0]
+
+
+def _prepare_model_dataset(
+    df_supervised: pd.DataFrame,
+    model_config: Dict[str, Any],
+) -> Tuple[pd.DataFrame, pd.Series, pd.DataFrame]:
+    """Prepare row-aligned input data, including chronological LSTM windows."""
+    if model_config["algorithm"] != "lstm":
+        rows = df_supervised.reset_index(drop=True)
+        return (
+            rows[FEATURES].copy(),
+            rows[TARGET].copy(),
+            rows,
+        )
+
+    categories = model_config.get("sequence_categories")
+    if not categories:
+        categories = sorted(df_supervised["Kabupaten"].astype(str).unique())
+        model_config["sequence_categories"] = categories
+
+    prepared_rows = []
+    vectors = []
+    for _, district_rows in df_supervised.groupby("Kabupaten", sort=False):
+        district_rows = district_rows.sort_values("Date").reset_index(drop=True)
+        dates = pd.to_datetime(district_rows["Date"])
+        for end_index in range(LSTM_SEQUENCE_LENGTH - 1, len(district_rows)):
+            window = district_rows.iloc[
+                end_index - LSTM_SEQUENCE_LENGTH + 1:end_index + 1
+            ]
+            expected_dates = pd.date_range(
+                end=dates.iloc[end_index],
+                periods=LSTM_SEQUENCE_LENGTH,
+                freq="MS",
+            )
+            if not dates.iloc[
+                end_index - LSTM_SEQUENCE_LENGTH + 1:end_index + 1
+            ].reset_index(drop=True).equals(
+                pd.Series(expected_dates, name="Date")
+            ):
+                continue
+            if window[LSTM_SEQUENCE_FEATURES].isna().any().any():
+                continue
+            vectors.append(_encode_lstm_window(window, categories))
+            prepared_rows.append(district_rows.iloc[end_index])
+
+    if not prepared_rows:
+        raise ValueError(
+            "LSTM memerlukan minimal 12 bulan fitur berurutan untuk setiap "
+            "Kabupaten."
+        )
+
+    rows = pd.DataFrame(prepared_rows).reset_index(drop=True)
+    step_features = LSTM_SEQUENCE_FEATURES + [
+        f"Kabupaten_{category}" for category in categories
+    ]
+    columns = [
+        f"month_{month}_{feature}"
+        for month in range(LSTM_SEQUENCE_LENGTH)
+        for feature in step_features
+    ]
+    return (
+        pd.DataFrame(vectors, columns=columns),
+        rows[TARGET].reset_index(drop=True),
+        rows,
+    )
+
+
+def build_lstm_prediction_features(
+    history: pd.DataFrame,
+    current_features: pd.DataFrame,
+    categories: List[str],
+) -> pd.DataFrame:
+    """Build the latest 12 monthly feature rows for one deployment prediction."""
+    if history.empty:
+        raise ValueError("Riwayat untuk input LSTM tidak tersedia.")
+    district = str(current_features.iloc[0]["Kabupaten"])
+    current_row = current_features.iloc[0]
+    current_date = pd.Timestamp(
+        year=int(current_row["Tahun"]),
+        month=int(current_row["Bulan"]),
+        day=1,
+    )
+    if not categories or district not in categories:
+        raise ValueError(
+            "Kabupaten prediksi tidak tersedia pada kategori LSTM yang dilatih."
+        )
+    raw_history = history.loc[:, MASTER_REQUIRED_COLUMNS].copy()
+    history_dates = pd.to_datetime(
+        dict(
+            year=pd.to_numeric(raw_history["Tahun"], errors="coerce"),
+            month=pd.to_numeric(raw_history["Bulan"], errors="coerce"),
+            day=1,
+        ),
+        errors="coerce",
+    )
+    raw_history = raw_history.loc[history_dates < current_date].copy()
+    current_master_row = {
+        "Kabupaten": district,
+        "Tahun": int(current_row["Tahun"]),
+        "Bulan": int(current_row["Bulan"]),
+        "NDVI": float(current_row["NDVI"]),
+        "LST": float(current_row["LST"]),
+        "Rainfall": float(current_row["Rainfall"]),
+        TARGET: np.nan,
+    }
+    raw_history = pd.concat(
+        [raw_history, pd.DataFrame([current_master_row])],
+        ignore_index=True,
+    )
+    engineered = create_temporal_features(
+        raw_history,
+        master_is_validated=True,
+    )
+    district_rows = engineered[
+        (engineered["Kabupaten"].astype(str) == district)
+        & (engineered["Date"] <= current_date)
+    ].sort_values("Date")
+    expected_dates = pd.date_range(
+        end=current_date,
+        periods=LSTM_SEQUENCE_LENGTH,
+        freq="MS",
+    )
+    window = district_rows[
+        district_rows["Date"].isin(expected_dates)
+    ].copy()
+    if len(window) != LSTM_SEQUENCE_LENGTH or not window[
+        LSTM_SEQUENCE_FEATURES
+    ].notna().all().all():
+        raise ValueError(
+            "LSTM memerlukan 12 bulan fitur berurutan; riwayat/fitur bulan "
+            "sebelumnya belum lengkap."
+        )
+    columns = [
+        f"month_{month}_{feature}"
+        for month in range(LSTM_SEQUENCE_LENGTH)
+        for feature in LSTM_SEQUENCE_FEATURES
+        + [f"Kabupaten_{category}" for category in categories]
+    ]
+    return pd.DataFrame(
+        [_encode_lstm_window(window, categories)],
+        columns=columns,
+    )
+
+
+def _tune_model(
+    df_supervised: pd.DataFrame,
+    model_config: Dict[str, Any],
+) -> Optional[Dict[str, Any]]:
+    """Tune configured estimators using pre-validation temporal folds."""
+    tuning = model_config.get("tuning")
+    if not tuning:
+        return None
+
+    X_all, y_all, rows = _prepare_model_dataset(df_supervised, model_config)
+    train_mask = rows["Date"] < VALIDATION_START
+    if not train_mask.any():
+        raise ValueError(
+            f"Tuning {model_config['name']} membutuhkan data sebelum periode "
+            "validasi."
+        )
+
+    X_train = X_all.loc[train_mask].reset_index(drop=True)
+    y_train = y_all.loc[train_mask].reset_index(drop=True)
+    train_rows = rows.loc[train_mask].reset_index(drop=True)
+
+    dates = np.array(
+        sorted(train_rows["Date"].unique()),
+        dtype="datetime64[ns]",
+    )
+    cv_splits = int(tuning["cv_splits"])
+    if len(dates) <= cv_splits:
+        raise ValueError(
+            f"Tuning {model_config['name']} membutuhkan lebih banyak bulan "
+            f"training daripada jumlah fold ({cv_splits})."
+        )
+
+    cv_folds = []
+    date_values = train_rows["Date"].to_numpy(dtype="datetime64[ns]")
+    for train_date_indices, valid_date_indices in TimeSeriesSplit(
+        n_splits=cv_splits
+    ).split(dates):
+        train_dates = dates[train_date_indices]
+        valid_dates = dates[valid_date_indices]
+        cv_folds.append((
+            np.flatnonzero(np.isin(date_values, train_dates)),
+            np.flatnonzero(np.isin(date_values, valid_dates)),
+        ))
+
+    configured_distributions = tuning["param_distributions"]
+    if isinstance(configured_distributions, list):
+        param_distributions = [
+            dict(distribution) for distribution in configured_distributions
+        ]
+    else:
+        param_distributions = dict(configured_distributions)
+    if model_config["algorithm"] == "random_forest":
+        n_transformed_features = build_preprocessor().fit(
+            train_rows[FEATURES]
+        ).transform(train_rows[FEATURES]).shape[1]
+        candidates = [
+            value for value in [5, 7, 9]
+            if value <= n_transformed_features
+        ]
+        if not candidates:
+            raise ValueError(
+                "Jumlah fitur setelah preprocessing tidak cukup untuk tuning "
+                "max_features Random Forest."
+            )
+        param_distributions["model__max_features"] = candidates
+
+    search_model = RandomizedSearchCV(
+        estimator=build_model_pipeline(model_config=model_config),
+        param_distributions=param_distributions,
+        n_iter=int(tuning["n_iter"]),
+        scoring=tuning["scoring"],
+        cv=cv_folds,
+        random_state=RANDOM_STATE,
+        n_jobs=1 if model_config["algorithm"] == "lstm" else -1,
+        verbose=1,
+        refit=True,
+        return_train_score=True,
+    )
+    search_model.fit(X_train, y_train)
+
+    parameter_prefix = (
+        "model__regressor__"
+        if model_config["algorithm"] == "svr"
+        else "model__"
+    )
+    best_params = {
+        key.removeprefix(parameter_prefix): value
+        for key, value in search_model.best_params_.items()
+    }
+    model_config["params"].update(best_params)
+    result = {
+        "best_cv_mae": float(-search_model.best_score_),
+        "best_params": best_params,
+        "n_trials": int(tuning["n_iter"]),
+        "cv_splits": cv_splits,
+    }
+    if model_config["algorithm"] == "random_forest":
+        result.update({
+            "n_transformed_features": int(n_transformed_features),
+            "max_features_candidates": candidates,
+        })
+    return result
 
 
 def build_model_pipeline(
@@ -408,15 +696,27 @@ def build_model_pipeline(
     config = _resolve_model_config(model_config)
     algorithm = config["algorithm"]
 
-    estimator_class = MODEL_REGISTRY[algorithm]
     model_params = dict(config["params"])
     if params:
         model_params.update(params)
 
+    if algorithm == "svr":
+        estimator = TransformedTargetRegressor(
+            regressor=MODEL_REGISTRY["svr"](kernel="rbf", **model_params),
+            transformer=StandardScaler(),
+        )
+        preprocessor = build_preprocessor(scaled=True)
+    elif algorithm == "lstm":
+        estimator = MODEL_REGISTRY["lstm"](**model_params)
+        preprocessor = "passthrough"
+    else:
+        estimator = MODEL_REGISTRY[algorithm](**model_params)
+        preprocessor = build_preprocessor()
+
     return Pipeline(
         steps=[
-            ("preprocessor", build_preprocessor()),
-            ("model", estimator_class(**model_params)),
+            ("preprocessor", preprocessor),
+            ("model", estimator),
         ]
     )
 
@@ -527,6 +827,11 @@ def _evaluate_monthly_origins(
     start_date = pd.Timestamp(start)
     end_date = pd.Timestamp(end)
     initial_end = pd.Timestamp(initial_train_end)
+    config = _resolve_model_config(model_config)
+    X_all, y_all, model_rows = _prepare_model_dataset(
+        df_supervised,
+        config,
+    )
 
     period_starts = pd.date_range(
         start=start_date,
@@ -538,13 +843,10 @@ def _evaluate_monthly_origins(
     origin_metrics = []
 
     for origin in period_starts:
-        train_data = df_supervised[
-            df_supervised["Date"] < origin
-        ].copy()
-
-        valid_data = df_supervised[
-            df_supervised["Date"] == origin
-        ].copy()
+        train_mask = model_rows["Date"] < origin
+        valid_mask = model_rows["Date"] == origin
+        train_data = model_rows.loc[train_mask].copy()
+        valid_data = model_rows.loc[valid_mask].copy()
 
         if origin <= initial_end:
             continue
@@ -556,18 +858,24 @@ def _evaluate_monthly_origins(
             )
             continue
 
-        X_train = train_data[FEATURES]
-        y_train = train_data[TARGET]
-        X_valid = valid_data[FEATURES]
+        X_train = X_all.loc[train_mask]
+        y_train = y_all.loc[train_mask]
+        X_valid = X_all.loc[valid_mask]
 
-        model = build_model_pipeline(model_params, model_config=model_config)
+        model = build_model_pipeline(model_params, model_config=config)
         model.fit(X_train, y_train)
 
         y_pred = model.predict(X_valid)
-        y_true = valid_data[TARGET].to_numpy(dtype=float)
+        y_true = y_all.loc[valid_mask].to_numpy(dtype=float)
 
-        if oof_shap_by_region is not None:
-            row_importances = _compute_shap_importances_by_row(model, X_valid)
+        if (
+            oof_shap_by_region is not None
+            and config["algorithm"] not in {"lstm", "svr"}
+        ):
+            row_importances = _compute_shap_importances_by_row(
+                model,
+                valid_data[FEATURES],
+            )
             for district, importances in zip(
                 valid_data["Kabupaten"].astype(str),
                 row_importances,
@@ -669,10 +977,9 @@ def fit_final_model(
     function if those evaluation results are to remain independent.
     """
     model = build_model_pipeline(model_params, model_config=model_config)
-    model.fit(
-        df_supervised[FEATURES],
-        df_supervised[TARGET],
-    )
+    config = _resolve_model_config(model_config)
+    X_train, y_train, _ = _prepare_model_dataset(df_supervised, config)
+    model.fit(X_train, y_train)
     return model
 
 
@@ -700,6 +1007,7 @@ def save_model_artifact(
         "best_model_name": model_name,
         "algorithm": config["algorithm"],
         "model_params": dict(config["params"]),
+        "model_config": config,
         "estimator_params": estimator.get_params(deep=False),
         "model": model,
         "pipeline": model,
@@ -768,6 +1076,8 @@ def _compute_shap_importances_by_row(
     preprocessor = model.named_steps["preprocessor"]
     estimator = model.named_steps["model"]
     transformed = preprocessor.transform(sample)
+    if hasattr(transformed, "toarray"):
+        transformed = transformed.toarray()
 
     try:
         feature_names = preprocessor.get_feature_names_out()
@@ -776,9 +1086,23 @@ def _compute_shap_importances_by_row(
             f"feature_{i}" for i in range(transformed.shape[1])
         ])
 
-    shap_values = np.asarray(
-        shap.TreeExplainer(estimator).shap_values(transformed)
-    )
+    if estimator.__class__.__name__ in {
+        "XGBRegressor",
+        "RandomForestRegressor",
+        "CatBoostRegressor",
+        "LGBMRegressor",
+    }:
+        shap_values = np.asarray(
+            shap.TreeExplainer(estimator).shap_values(transformed)
+        )
+    else:
+        explainer = shap.PermutationExplainer(
+            estimator.predict,
+            transformed[:min(5, len(transformed))],
+        )
+        shap_values = np.asarray(
+            explainer.shap_values(transformed, npermutations=1)
+        )
     if shap_values.ndim == 3:
         shap_values = shap_values[:, :, 0]
     if shap_values.ndim != 2 or shap_values.shape[1] != len(feature_names):
@@ -800,19 +1124,87 @@ def _compute_shap_importances_by_row(
     return rows
 
 
+def _compute_lstm_shap_importances_by_row(
+    model: Pipeline,
+    X: pd.DataFrame,
+    n_background: int = 40,
+) -> List[Dict[str, float]]:
+    if X.empty:
+        return []
+
+    estimator = model.named_steps["model"]
+    feature_names = estimator.feature_names_in_
+    X_scaled = estimator.x_scaler_.transform(
+        X.to_numpy(dtype=np.float32)
+    )
+    X_sequences = X_scaled.reshape(
+        -1,
+        estimator.sequence_length,
+        estimator.n_features_per_step_,
+    )
+    background = X_sequences[:min(n_background, len(X_sequences))]
+    explainer = shap.GradientExplainer(estimator.model_, background)
+    shap_values = np.asarray(
+        explainer.shap_values(X_sequences, nsamples=50)
+    )
+    if shap_values.ndim == 4 and shap_values.shape[-1] == 1:
+        shap_values = shap_values[..., 0]
+    if (
+        shap_values.ndim != 3
+        or shap_values.shape[2] != estimator.n_features_per_step_
+    ):
+        raise ValueError("Dimensi SHAP LSTM tidak cocok dengan fitur sequence.")
+
+    target_scale = float(estimator.y_scaler_.scale_[0])
+    grouped_indices: Dict[str, List[int]] = {}
+    for index, name in enumerate(
+        feature_names[:estimator.n_features_per_step_]
+    ):
+        feature_name = str(name).split("_", 2)[-1]
+        feature_name = _aggregate_encoded_feature_name(feature_name)
+        grouped_indices.setdefault(feature_name, []).append(index)
+
+    rows = []
+    for row_values in shap_values:
+        row_importances = {}
+        for feature_name, indices in grouped_indices.items():
+            row_importances[feature_name] = float(
+                np.abs(row_values[:, indices]).sum() / target_scale
+            )
+        rows.append(row_importances)
+    return rows
+
+
 def compute_shap_analysis(
     model: Pipeline,
     X: pd.DataFrame,
     max_samples: int = 300,
+    lstm_sequence_data: Optional[pd.DataFrame] = None,
+    shap_n_background: int = 40,
 ) -> List[Dict[str, Any]]:
     if X.empty:
         return []
 
+    estimator = model.named_steps["model"]
     grouped: Dict[str, float] = {}
-    row_importances = _compute_shap_importances_by_row(
-        model,
-        X[FEATURES].head(max_samples),
-    )
+    if model.named_steps["model"].__class__.__name__ == "LSTMRegressor":
+        if lstm_sequence_data is None or lstm_sequence_data.empty:
+            raise ValueError("SHAP LSTM membutuhkan data sequence.")
+        row_importances = _compute_lstm_shap_importances_by_row(
+            model,
+            lstm_sequence_data.head(max_samples),
+            n_background=shap_n_background,
+        )
+    else:
+        max_rows = (
+            min(max_samples, 10)
+            if estimator.__class__.__name__ == "TransformedTargetRegressor"
+            else max_samples
+        )
+        row_importances = _compute_shap_importances_by_row(
+            model,
+            X[FEATURES].head(max_rows),
+        )
     for row in row_importances:
         for feature, value in row.items():
             grouped[feature] = grouped.get(feature, 0.0) + value
@@ -910,6 +1302,8 @@ def compute_ale_curves(
     X: pd.DataFrame,
     bins: int = 12,
     features: Optional[List[str]] = None,
+    lstm_sequence_data: Optional[pd.DataFrame] = None,
+    max_pairs_per_bin: Optional[int] = None,
 ) -> Dict[str, List[Dict[str, float]]]:
     """
     First-order accumulated local effects for numeric features.
@@ -920,15 +1314,28 @@ def compute_ale_curves(
     if X.empty:
         return ale_results
 
-    selected_features = features or NUMERIC_FEATURES
-    unknown_features = set(selected_features) - set(NUMERIC_FEATURES)
+    is_lstm = model.named_steps["model"].__class__.__name__ == "LSTMRegressor"
+    if is_lstm and (lstm_sequence_data is None or lstm_sequence_data.empty):
+        raise ValueError("ALE LSTM membutuhkan data sequence.")
+    selected_features = features or (
+        LSTM_SEQUENCE_FEATURES if is_lstm else NUMERIC_FEATURES
+    )
+    valid_features = LSTM_SEQUENCE_FEATURES if is_lstm else NUMERIC_FEATURES
+    unknown_features = set(selected_features) - set(valid_features)
     if unknown_features:
         raise ValueError(
             f"ALE hanya mendukung fitur numerik Model B: {sorted(unknown_features)}"
         )
 
     for feature in selected_features:
-        series = pd.to_numeric(X[feature], errors="coerce").dropna()
+        if is_lstm:
+            sequence_column = f"month_{LSTM_SEQUENCE_LENGTH - 1}_{feature}"
+            series = pd.to_numeric(
+                lstm_sequence_data[sequence_column],
+                errors="coerce",
+            ).dropna()
+        else:
+            series = pd.to_numeric(X[feature], errors="coerce").dropna()
 
         if series.nunique() < 4:
             continue
@@ -956,15 +1363,22 @@ def compute_ale_curves(
             indices = bin_codes.index[bin_codes == bin_id]
             if len(indices) == 0:
                 continue
+            if max_pairs_per_bin is not None:
+                indices = indices[:max_pairs_per_bin]
 
             lower = float(edges[int(bin_id)])
             upper = float(edges[int(bin_id) + 1])
 
-            lower_data = X.loc[indices, FEATURES].copy()
-            upper_data = X.loc[indices, FEATURES].copy()
-
-            lower_data[feature] = lower
-            upper_data[feature] = upper
+            if is_lstm:
+                lower_data = lstm_sequence_data.loc[indices].copy()
+                upper_data = lstm_sequence_data.loc[indices].copy()
+                lower_data[sequence_column] = lower
+                upper_data[sequence_column] = upper
+            else:
+                lower_data = X.loc[indices, FEATURES].copy()
+                upper_data = X.loc[indices, FEATURES].copy()
+                lower_data[feature] = lower
+                upper_data[feature] = upper
 
             difference = (
                 model.predict(upper_data) -
@@ -1001,8 +1415,27 @@ def compute_regional_ale_curves(
     model: Pipeline,
     X: pd.DataFrame,
     bins: int = 6,
+    lstm_sequence_data: Optional[pd.DataFrame] = None,
+    lstm_rows: Optional[pd.DataFrame] = None,
 ) -> Dict[str, Dict[str, List[Dict[str, float]]]]:
     regional_results = {}
+    if model.named_steps["model"].__class__.__name__ == "LSTMRegressor":
+        if lstm_sequence_data is None or lstm_rows is None:
+            raise ValueError("ALE regional LSTM membutuhkan data sequence.")
+        for district, indices in lstm_rows.groupby(
+            "Kabupaten", sort=True
+        ).groups.items():
+            row_indices = list(indices)
+            regional_results[str(district)] = compute_ale_curves(
+                model,
+                X.iloc[row_indices],
+                bins=bins,
+                features=LSTM_SEQUENCE_FEATURES,
+                lstm_sequence_data=lstm_sequence_data.iloc[row_indices],
+                max_pairs_per_bin=250,
+            )
+        return regional_results
+
     for district, row_indices in X.groupby("Kabupaten", sort=True).groups.items():
         district_rows = X.loc[row_indices, FEATURES]
         regional_results[str(district)] = compute_ale_curves(
@@ -1042,6 +1475,11 @@ def run_research_training(
     resolved_config = _resolve_model_config(model_config)
     if model_params:
         resolved_config["params"].update(model_params)
+    if resolved_config["algorithm"] == "lstm":
+        resolved_config["sequence_categories"] = sorted(
+            df_supervised["Kabupaten"].astype(str).unique()
+        )
+    tuning_result = _tune_model(df_supervised, resolved_config)
 
     print("=" * 60)
     print("SI-PADI DATASET AUDIT")
@@ -1051,6 +1489,12 @@ def run_research_training(
     print("Missing target in master:", df_master[TARGET].isna().sum())
     print("Supervised target missing:", df_supervised[TARGET].isna().sum())
     print("Districts:", df_supervised["Kabupaten"].nunique())
+    if tuning_result is not None:
+        print(
+            f"Best {resolved_config['name']} CV MAE:",
+            round(tuning_result["best_cv_mae"], 4),
+        )
+        print("Best parameters:", tuning_result["best_params"])
 
     temporal_metrics, temporal_predictions, temporal_origins = (
         evaluate_temporal_validation(
@@ -1074,20 +1518,53 @@ def run_research_training(
         model_config=resolved_config,
     )
 
-    shap_data = compute_shap_analysis(
-        final_model,
-        df_supervised[FEATURES],
-    )
-    ale_data = compute_ale_curves(
-        final_model,
-        df_supervised[FEATURES],
-    )
+    if resolved_config["algorithm"] == "lstm":
+        lstm_sequence_data, _, lstm_rows = _prepare_model_dataset(
+            df_supervised,
+            resolved_config,
+        )
+        interpretation = resolved_config["interpretation"]
+        shap_data = compute_shap_analysis(
+            final_model,
+            df_supervised[FEATURES],
+            lstm_sequence_data=lstm_sequence_data,
+            shap_n_background=int(
+                interpretation["shap_n_background"]
+            ),
+        )
+        ale_data = compute_ale_curves(
+            final_model,
+            df_supervised[FEATURES],
+            bins=int(interpretation["ale_n_bins"]),
+            features=LSTM_SEQUENCE_FEATURES,
+            lstm_sequence_data=lstm_sequence_data,
+            max_pairs_per_bin=int(
+                interpretation["ale_max_pairs_per_bin"]
+            ),
+        )
+        ale_by_region = compute_regional_ale_curves(
+            final_model,
+            df_supervised[FEATURES],
+            bins=int(interpretation["ale_n_bins"]),
+            lstm_sequence_data=lstm_sequence_data,
+            lstm_rows=lstm_rows,
+        )
+    else:
+        shap_data = compute_shap_analysis(
+            final_model,
+            df_supervised[FEATURES],
+        )
+        ale_data = compute_ale_curves(
+            final_model,
+            df_supervised[FEATURES],
+        )
     shap_by_region = summarize_oof_shap_by_region(oof_shap_rows_by_region)
-    ale_by_region = compute_regional_ale_curves(
-        final_model,
-        df_supervised[FEATURES],
-        bins=6,
-    )
+    if resolved_config["algorithm"] != "lstm":
+        ale_by_region = compute_regional_ale_curves(
+            final_model,
+            df_supervised[FEATURES],
+            bins=6,
+        )
 
     run_id = str(uuid.uuid4())
     artifact_path = None
@@ -1114,6 +1591,7 @@ def run_research_training(
                 "model_name": model_name,
                 "model_params": effective_params,
                 "validation_scheme": VALIDATION_SCHEME,
+                "hyperparameter_tuning": tuning_result,
             },
             model_config=resolved_config,
         )
@@ -1123,6 +1601,7 @@ def run_research_training(
         "model_key": resolved_config["model_key"],
         "model_name": model_name,
         "model_config": resolved_config,
+        "hyperparameter_tuning": tuning_result,
         "model": final_model,
         "supervised_dataset": df_supervised,
         "feature_engineered_master": df_features_all,

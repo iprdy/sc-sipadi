@@ -18,7 +18,14 @@ export interface RegionOption {
 
 export type YearOption = 2018 | 2019 | 2020 | 2021 | 2022 | 2023 | 2024 | 2025;
 
-export type ModelKey = 'xgboost_baseline' | 'xgboost_tuned';
+export type ModelKey =
+  | 'xgboost_baseline'
+  | 'xgboost_tuned'
+  | 'random_forest'
+  | 'catboost'
+  | 'lightgbm'
+  | 'svr'
+  | 'lstm';
 export type ArtifactStatus = 'available' | 'missing' | 'unknown';
 
 export interface ModelMetrics {
