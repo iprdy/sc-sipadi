@@ -32,6 +32,7 @@ from backend.ml_engine import (
 from backend.model_config import get_all_model_configs, get_model_config
 from backend.models import DatasetRecord, InsightSummary, TrainingRun, User
 from backend.rag_engine import get_or_create_insight_synthesis
+from backend.forecast_engine import get_or_create_forecast
 from backend.chat_rag import (
     BALI_REGIONS,
     answer_clarification_question,
@@ -1383,3 +1384,101 @@ def ask_chat_clarification(
         year=payload.year,
         active_tab=payload.active_tab or "overview",
     )
+
+
+
+@app.get("/api/forecast")
+async def get_forecast_data(
+    region: Optional[str] = "tabanan",
+    run_id: Optional[str] = None,
+    force_refresh: bool = False,
+    db: Session = Depends(get_db),
+):
+    run = _select_training_run(db, run_id)
+    if not run:
+        raise HTTPException(
+            status_code=404,
+            detail="Belum ada dataset atau model aktif untuk forecasting.",
+        )
+
+    records = (
+        db.query(DatasetRecord)
+        .filter(DatasetRecord.run_id == run.id)
+        .order_by(DatasetRecord.kabupaten, DatasetRecord.tahun, DatasetRecord.bulan)
+        .all()
+    )
+    if not records:
+        raise HTTPException(
+            status_code=404,
+            detail="Dataset observasi tidak ditemukan pada run aktif.",
+        )
+
+    df_master = pd.DataFrame(
+        [
+            {
+                "Kabupaten": record.kabupaten,
+                "Tahun": int(record.tahun),
+                "Bulan": int(record.bulan),
+                "NDVI": float(record.ndvi),
+                "LST": float(record.lst),
+                "Rainfall": float(record.rainfall),
+                "Produktivitas": (
+                    float(record.produktivitas)
+                    if record.produktivitas is not None
+                    else float("nan")
+                ),
+            }
+            for record in records
+        ]
+    )
+
+    try:
+        full_forecast = await run_in_threadpool(
+            get_or_create_forecast,
+            run.id,
+            df_master,
+            force_refresh,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+
+    requested_region = _normalize_region_name(region or "tabanan")
+    monthly = [
+        item
+        for item in full_forecast["forecasts"]
+        if _normalize_region_name(item["kabupaten"]) == requested_region
+    ]
+    if not monthly and full_forecast["forecasts"]:
+        fallback_kab = full_forecast["forecasts"][0]["kabupaten"]
+        monthly = [
+            item
+            for item in full_forecast["forecasts"]
+            if item["kabupaten"] == fallback_kab
+        ]
+
+    selected_summary = next(
+        (
+            item
+            for item in full_forecast["regionalSummary"]
+            if _normalize_region_name(item["kabupaten"]) == requested_region
+        ),
+        full_forecast["regionalSummary"][0]
+        if full_forecast["regionalSummary"]
+        else None,
+    )
+
+    return {
+        "runId": full_forecast["runId"],
+        "forecastYear": full_forecast["forecastYear"],
+        "previousYear": full_forecast["previousYear"],
+        "originPeriod": full_forecast["originPeriod"],
+        "modelName": full_forecast["modelName"],
+        "cached": full_forecast.get("cached", False),
+        "generatedAt": full_forecast.get("generatedAt"),
+        "regionId": requested_region,
+        "regionName": selected_summary["kabupaten"] if selected_summary else (region or "Tabanan"),
+        "selectedSummary": selected_summary,
+        "monthlyForecasts": monthly,
+        "regionalSummary": full_forecast["regionalSummary"],
+        "horizonMetrics": full_forecast["horizonMetrics"],
+    }

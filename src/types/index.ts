@@ -372,3 +372,61 @@ export interface ChatClarificationItem {
   contextLabel: string;
   aiMeta: ChatAskResponse['aiMeta'];
 }
+
+
+// Direct Multi-Horizon 2026 Forecasting Types
+export interface ForecastMonthlyPoint {
+  regionId: string;
+  kabupaten: string;
+  year: number;
+  month: number;
+  bulanTarget: string;
+  predKuHa: number;
+  predTonHa: number;
+  lower80KuHa: number;
+  upper80KuHa: number;
+  lower80TonHa: number;
+  upper80TonHa: number;
+  actualPrevYearKuHa: number | null;
+  actualPrevYearTonHa: number | null;
+  originUsed: string;
+  horizonUsed: number;
+}
+
+export interface ForecastRegionSummary {
+  regionId: string;
+  kabupaten: string;
+  avgForecastKuHa: number;
+  avgForecastTonHa: number;
+  minForecastKuHa: number;
+  maxForecastKuHa: number;
+  nMonthsForecast: number;
+  avgActualPrevYearKuHa: number | null;
+  avgActualPrevYearTonHa: number | null;
+  diffPctVsPrevYear: number | null;
+}
+
+export interface ForecastHorizonMetric {
+  horizon: number;
+  bestCvMae: number | null;
+  mae: number | null;
+  rmse: number | null;
+  r2: number | null;
+  wapePct: number | null;
+}
+
+export interface ForecastResponse {
+  runId: string;
+  forecastYear: number;
+  previousYear: number;
+  originPeriod: string;
+  modelName: string;
+  cached: boolean;
+  generatedAt?: string | null;
+  regionId: string;
+  regionName: string;
+  selectedSummary: ForecastRegionSummary | null;
+  monthlyForecasts: ForecastMonthlyPoint[];
+  regionalSummary: ForecastRegionSummary[];
+  horizonMetrics: ForecastHorizonMetric[];
+}

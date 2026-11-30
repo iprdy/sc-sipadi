@@ -4,6 +4,7 @@ import {
   ChatAskRequest,
   ChatAskResponse,
   ChatSuggestionResponse,
+  ForecastResponse,
   InsightData,
   ModelKey,
   ModelMetrics,
@@ -531,6 +532,17 @@ export const apiService = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });
+  },
+
+  async getForecast(
+    region: RegionId,
+    runId?: string | null,
+    forceRefresh = false,
+  ): Promise<ForecastResponse> {
+    const query = new URLSearchParams({ region });
+    if (runId) query.set('run_id', runId);
+    if (forceRefresh) query.set('force_refresh', 'true');
+    return request<ForecastResponse>(`/forecast?${query.toString()}`);
   },
 };
 
