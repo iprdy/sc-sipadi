@@ -19,10 +19,11 @@ export interface ModelChartPoint {
   tuned?: number | null;
   baselineError?: number | null;
   tunedError?: number | null;
+  [key: string]: string | number | null | undefined;
 }
 
 interface ModelSeries {
-  key: 'prediction' | 'baseline' | 'tuned' | 'baselineError' | 'tunedError';
+  key: string;
   name: string;
   color: string;
 }

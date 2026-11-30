@@ -1100,8 +1100,9 @@ def _compute_shap_importances_by_row(
             estimator.predict,
             transformed[:min(5, len(transformed))],
         )
+        max_evals = max(2 * transformed.shape[1] + 2, 40)
         shap_values = np.asarray(
-            explainer.shap_values(transformed, npermutations=1)
+            explainer(transformed, max_evals=max_evals).values
         )
     if shap_values.ndim == 3:
         shap_values = shap_values[:, :, 0]

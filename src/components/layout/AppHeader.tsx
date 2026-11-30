@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { useFilter } from '../../context/FilterContext';
 import { useAuth } from '../../context/AuthContext';
 import { useModelRun } from '../../context/ModelRunContext';
@@ -38,6 +39,8 @@ const csvCell = (val: unknown): string => {
 };
 
 export const AppHeader: React.FC<AppHeaderProps> = ({ isSidebarExpanded }) => {
+  const location = useLocation();
+  const isModelComparisonPage = location.pathname.includes('/model-comparison');
   const { selectedRegion, setSelectedRegion, selectedYear, setSelectedYear, currentRegionName, regions, years } = useFilter();
   const { user } = useAuth();
   const {
@@ -167,33 +170,35 @@ export const AppHeader: React.FC<AppHeaderProps> = ({ isSidebarExpanded }) => {
             </select>
           </div>
 
-          <div
-            className="relative flex items-center gap-1.5 bg-[#EFF4EE] border border-[#C8D6C7] rounded-xl px-3 py-1.5 h-9 shadow-xs hover:border-[#287A4A] transition-colors"
-            title={runsError || `Batch ${availableRuns[0]?.uploadBatchId || 'tidak tersedia'}`}
-          >
-            <span
-              className={`w-2 h-2 rounded-full ${
-                (selectedModelKey && MODEL_DOT_COLOR[selectedModelKey]) || 'bg-[#287A4A]'
-              }`}
-            />
-            <span className="text-[11px] text-[#566A5D] font-medium hidden sm:inline">Model:</span>
-            <select
-              aria-label="Pilih model training"
-              value={selectedRunId || ''}
-              onChange={(event) => selectRun(event.target.value)}
-              disabled={runsLoading || availableRuns.length === 0}
-              className="max-w-[120px] bg-transparent text-xs font-bold text-[#182B20] focus:outline-hidden cursor-pointer disabled:cursor-not-allowed disabled:opacity-70"
+          {!isModelComparisonPage && (
+            <div
+              className="relative flex items-center gap-1.5 bg-[#EFF4EE] border border-[#C8D6C7] rounded-xl px-3 py-1.5 h-9 shadow-xs hover:border-[#287A4A] transition-colors"
+              title={runsError || `Batch ${availableRuns[0]?.uploadBatchId || 'tidak tersedia'}`}
             >
-              <option value="" disabled>
-                {runsLoading ? 'Memuat run…' : 'Belum tersedia'}
-              </option>
-              {availableRuns.map((run) => (
-                <option key={run.runId} value={run.runId}>
-                  {run.modelName}
+              <span
+                className={`w-2 h-2 rounded-full ${
+                  (selectedModelKey && MODEL_DOT_COLOR[selectedModelKey]) || 'bg-[#287A4A]'
+                }`}
+              />
+              <span className="text-[11px] text-[#566A5D] font-medium hidden sm:inline">Model:</span>
+              <select
+                aria-label="Pilih model training"
+                value={selectedRunId || ''}
+                onChange={(event) => selectRun(event.target.value)}
+                disabled={runsLoading || availableRuns.length === 0}
+                className="max-w-[120px] bg-transparent text-xs font-bold text-[#182B20] focus:outline-hidden cursor-pointer disabled:cursor-not-allowed disabled:opacity-70"
+              >
+                <option value="" disabled>
+                  {runsLoading ? 'Memuat run…' : 'Belum tersedia'}
                 </option>
-              ))}
-            </select>
-          </div>
+                {availableRuns.map((run) => (
+                  <option key={run.runId} value={run.runId}>
+                    {run.modelName}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
         </div>
       </div>
 

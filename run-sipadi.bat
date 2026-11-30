@@ -6,7 +6,11 @@ echo ========================================================
 echo.
 
 echo [1/3] Menjalankan Backend FastAPI di port 8000...
-start "SIPADI Backend (FastAPI)" cmd /k "py -m uvicorn backend.main:app --host 127.0.0.1 --port 8000 --reload"
+if exist "backend\.venv\Scripts\python.exe" (
+    start "SIPADI Backend (FastAPI)" cmd /k "backend\.venv\Scripts\python.exe -m uvicorn backend.main:app --host 127.0.0.1 --port 8000 --reload"
+) else (
+    start "SIPADI Backend (FastAPI)" cmd /k "py -m uvicorn backend.main:app --host 127.0.0.1 --port 8000 --reload"
+)
 
 timeout /t 3 /nobreak >nul
 
